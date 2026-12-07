@@ -13,11 +13,11 @@ struct OverlayColor {
     constexpr ImU32 ToU32() const { return IM_COL32(red, green, blue, alpha); }
 };
 
-constexpr OverlayColor overlayPanelBackgroundColor = {20, 20, 20, 160};
+constexpr OverlayColor overlayPanelBackgroundColor = {14, 17, 22, 215};
 constexpr OverlayColor overlayMenuBackgroundColor = {20, 20, 20, 220};
-constexpr OverlayColor overlayBorderColor = {120, 160, 220, 200};
+constexpr OverlayColor overlayBorderColor = {52, 60, 74, 220};
 constexpr OverlayColor overlayHighlightedBorderColor = {160, 200, 255, 255};
-constexpr OverlayColor overlayIdleColor = {40, 40, 40, 200};
+constexpr OverlayColor overlayIdleColor = {32, 37, 45, 220};
 constexpr OverlayColor overlayIdleBorderColor = {90, 90, 90, 220};
 constexpr OverlayColor overlayHoveredColor = {70, 70, 70, 220};
 constexpr OverlayColor overlayPressedColor = {100, 100, 100, 240};

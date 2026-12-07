@@ -64,7 +64,7 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
         }
 
         char roundText[12];
-        snprintf(roundText, sizeof(roundText), "%d", i + 1);
+        snprintf(roundText, sizeof(roundText), "R%d", i + 1);
         ImVec2 textSize = font->CalcTextSizeA(roundFontSize, FLT_MAX, 0.f, roundText);
         if (endX - startX > textSize.x + 6.f * scale) {
             drawList->AddText(font, roundFontSize,
@@ -110,9 +110,9 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
         float x = left + width * ClampToRange((float)kill.tick / totalTicks, 0.f, 1.f);
         ImVec2 iconCenter = ImVec2(x, killIconCenterY);
         if (kill.victimSteamId == state.spectatedSteamId) {
-            DrawDeathIcon(drawList, iconCenter, killIconHalfSize, killIconThickness, GetTeamColor(kill.victimTeam));
+            DrawDeathIcon(drawList, iconCenter, killIconHalfSize, killIconThickness, IM_COL32(244, 63, 94, 255));
         } else {
-            DrawKillIcon(drawList, iconCenter, killIconHalfSize, killIconThickness, GetTeamColor(kill.killerTeam));
+            DrawKillIcon(drawList, iconCenter, killIconHalfSize, killIconThickness, IM_COL32(74, 222, 128, 255));
         }
     }
 
@@ -120,10 +120,10 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
     float playedX = left + width * fraction;
     float rounding = trackHeight * 0.5f;
     drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(right, stripBottom), overlayIdleColor.ToU32(), rounding);
-    drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(playedX, stripBottom), overlayActiveColor.ToU32(), rounding);
-    drawList->AddLine(ImVec2(playedX, killsTop), ImVec2(playedX, trackTop), overlayTextColor.ToU32(), 1.f * scale);
+    drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(playedX, stripBottom), overlayTerroristColor.ToU32(), rounding);
+    drawList->AddLine(ImVec2(playedX, killsTop), ImVec2(playedX, stripBottom), overlayTerroristColor.ToU32(), 2.f * scale);
     drawList->AddCircleFilled(ImVec2(playedX, trackTop + trackHeight * 0.5f),
-                              (isHovered || isActive ? 8.f : 6.f) * scale, overlayTextColor.ToU32());
+                              (isHovered || isActive ? 7.f : 5.5f) * scale, overlayTextColor.ToU32());
 
     // Where a click would seek to: a line at the mouse and the round and time it points at.
     if (isHovered || isActive) {

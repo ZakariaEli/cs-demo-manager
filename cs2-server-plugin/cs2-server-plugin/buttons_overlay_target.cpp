@@ -12,6 +12,7 @@
 #include "player_slots.h"
 #include "plugin.h"
 #include "ui/accuracy_panel.h"
+#include "ui/mouse_panel.h"
 #include "user_commands.h"
 
 static INetworkStringTableContainer* stringTables = NULL;
@@ -116,6 +117,7 @@ static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
     AccuracyPanelReset();
+    MousePanelReset();
 }
 
 static float GetHorizontalDistance(const PositionSample& sample, const PositionSample& otherSample) {
@@ -213,6 +215,20 @@ static void UpdateAccuracyPanel(int tick) {
     }
 
     AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot));
+
+    // The bullets fired come from the weapon's ammo. When it can't be read the clicks are used instead.
+    int weaponEntityIndex = 0;
+    int clip = 0;
+    if (GetPlayerActiveWeaponClip(overlayControllerEntityIndex, overlaySteamId, &weaponEntityIndex, &clip)) {
+        AccuracyPanelAddAmmo(tick, weaponEntityIndex, clip);
+    }
+
+    int health = -1;
+    int shotsFired = -1;
+    float roundDamageDealt = -1.f;
+    if (GetPlayerCombatStats(overlayControllerEntityIndex, overlaySteamId, &health, &shotsFired, &roundDamageDealt)) {
+        AccuracyPanelAddCombat(tick, health, shotsFired, roundDamageDealt);
+    }
 }
 
 void UpdateButtonsOverlayTarget(int tick) {
@@ -224,6 +240,14 @@ void UpdateButtonsOverlayTarget(int tick) {
     UpdateTarget();
     UpdateSpeed(tick);
     UpdateAccuracyPanel(tick);
+    if (IsMousePanelVisible() && overlayControllerEntityIndex != 0 && overlayPlayerSlot >= 0) {
+        PawnEyeAngles angles;
+        if (GetPlayerPawnEyeAngles(overlayControllerEntityIndex, overlaySteamId, &angles)) {
+            MousePanelAddSample(tick, angles.pitch, angles.yaw, GetPlayerButtons(overlayPlayerSlot));
+        } else {
+            MousePanelReset();
+        }
+    }
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {

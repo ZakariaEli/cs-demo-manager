@@ -312,6 +312,146 @@ bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosi
     return true;
 }
 
+bool GetPlayerPawnEyeAngles(int controllerEntityIndex, uint64_t steamId, PawnEyeAngles* angles) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    int eyeAnglesOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
+    if (eyeAnglesOffset == -1) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL || pawn->m_pInstance == NULL) {
+        return false;
+    }
+
+    const float* eyeAngles = (const float*)((const uint8_t*)pawn->m_pInstance + eyeAnglesOffset);
+    if (!IsReadableMemory(eyeAngles, sizeof(float) * 3)) {
+        return false;
+    }
+
+    angles->pitch = eyeAngles[0];
+    angles->yaw = eyeAngles[1];
+
+    return true;
+}
+
+bool GetPlayerCombatStats(int controllerEntityIndex, uint64_t steamId, int* health, int* shotsFired,
+                          float* roundDamageDealt) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL || controller->m_pInstance == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL || pawn->m_pInstance == NULL) {
+        return false;
+    }
+
+    int hp = -1;
+    int healthOffset = GetSchemaOffset(FIELD_PAWN_HEALTH);
+    if (healthOffset != -1) {
+        const int32_t* hpPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + healthOffset);
+        if (IsReadableMemory(hpPtr, sizeof(int32_t))) {
+            hp = *hpPtr;
+        }
+    }
+
+    int shots = -1;
+    int shotsOffset = GetSchemaOffset(FIELD_PAWN_SHOTS_FIRED);
+    if (shotsOffset != -1) {
+        const int32_t* shotsPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + shotsOffset);
+        if (IsReadableMemory(shotsPtr, sizeof(int32_t))) {
+            shots = *shotsPtr;
+        }
+    }
+
+    float dmg = -1.f;
+    int trackingOffset = GetSchemaOffset(FIELD_CONTROLLER_ACTION_TRACKING);
+    int dmgOffset = GetSchemaOffset(FIELD_ACTION_TRACKING_DAMAGE);
+    if (trackingOffset != -1 && dmgOffset != -1) {
+        uint8_t* const* trackingPtr = (uint8_t* const*)((const uint8_t*)controller->m_pInstance + trackingOffset);
+        if (IsReadableMemory(trackingPtr, sizeof(void*)) && IsPlausiblePointer(*trackingPtr)) {
+            const float* dmgPtr = (const float*)(*trackingPtr + dmgOffset);
+            if (IsReadableMemory(dmgPtr, sizeof(float))) {
+                dmg = *dmgPtr;
+            }
+        }
+    }
+
+    *health = hp;
+    *shotsFired = shots;
+    *roundDamageDealt = dmg;
+    return true;
+}
+
+bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int* weaponEntityIndex, int* clip) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    int servicesOffset = GetSchemaOffset(FIELD_PAWN_WEAPON_SERVICES);
+    int activeWeaponOffset = GetSchemaOffset(FIELD_WEAPON_SERVICES_ACTIVE_WEAPON);
+    int clipOffset = GetSchemaOffset(FIELD_WEAPON_CLIP1);
+    if (servicesOffset == -1 || activeWeaponOffset == -1 || clipOffset == -1) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL) {
+        return false;
+    }
+
+    uint8_t** servicesMember = (uint8_t**)((uint8_t*)pawn->m_pInstance + servicesOffset);
+    if (!IsReadableMemory(servicesMember, sizeof(void*))) {
+        return false;
+    }
+
+    const uint8_t* services = *servicesMember;
+    if (!IsPlausiblePointer(services)) {
+        return false;
+    }
+
+    const CEntityHandle* weaponHandle = (const CEntityHandle*)(services + activeWeaponOffset);
+    if (!IsReadableMemory(weaponHandle, sizeof(CEntityHandle)) || !weaponHandle->IsValid()) {
+        return false;
+    }
+
+    CEntityIdentity* weapon = GetEntityIdentity(entitySystem, weaponHandle->GetEntryIndex());
+    if (weapon == NULL || weapon->m_pInstance == NULL) {
+        return false;
+    }
+
+    const int32_t* clipValue = (const int32_t*)((const uint8_t*)weapon->m_pInstance + clipOffset);
+    if (!IsReadableMemory(clipValue, sizeof(int32_t))) {
+        return false;
+    }
+
+    *weaponEntityIndex = weaponHandle->GetEntryIndex();
+    *clip = *clipValue;
+
+    return true;
+}
+
 int ListPlayerControllers(PlayerController* controllers, int maxCount) {
     uint8_t* entitySystem = GetEntitySystem();
     if (entitySystem == NULL || !ResolveSchemaFields()) {

@@ -30,6 +30,11 @@ struct PawnPosition {
     float z;
 };
 
+struct PawnEyeAngles {
+    float pitch;
+    float yaw;
+};
+
 bool GetSpectatedPlayer(SpectatedPlayer* spectated);
 // Resolves the player the local player spectates, every few frames.
 void RefreshSpectatedPlayer();
@@ -39,6 +44,17 @@ void ResetSpectatedPlayer();
 // Reads the world position of the pawn driven by the controller at this entity index. A `steamId` of 0 matches any
 // controller.
 bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosition* position);
+
+// Reads the view angles (pitch, yaw) of the pawn driven by the controller at this entity index.
+bool GetPlayerPawnEyeAngles(int controllerEntityIndex, uint64_t steamId, PawnEyeAngles* angles);
+
+// Reads the player's current health, shots fired in the current burst, and round damage dealt.
+bool GetPlayerCombatStats(int controllerEntityIndex, uint64_t steamId, int* health, int* shotsFired,
+                          float* roundDamageDealt);
+
+// Entity index of the weapon the player holds and the bullets left in its magazine (-1 for a knife or a grenade).
+// False while the weapon can't be read.
+bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int* weaponEntityIndex, int* clip);
 
 int ListPlayerControllers(PlayerController* controllers, int maxCount);
 const PlayerController* FindControllerBySteamId(const PlayerController* controllers, int count, uint64_t steamId);
