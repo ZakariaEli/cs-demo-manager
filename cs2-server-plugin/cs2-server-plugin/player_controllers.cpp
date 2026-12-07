@@ -556,3 +556,116 @@ void LogPlayerControllersState() {
         Log("Spectated player: none");
     }
 }
+
+bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerTickTelemetry* out) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    int sceneNodeOffset = GetSchemaOffset(FIELD_GAME_SCENE_NODE);
+    int originOffset = GetSchemaOffset(FIELD_SCENE_NODE_ABS_ORIGIN);
+    if (sceneNodeOffset == -1 || originOffset == -1) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL || controller->m_pInstance == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL || pawn->m_pInstance == NULL) {
+        return false;
+    }
+
+    uint8_t** member = (uint8_t**)((uint8_t*)pawn->m_pInstance + sceneNodeOffset);
+    if (!IsReadableMemory(member, sizeof(void*))) {
+        return false;
+    }
+    const uint8_t* sceneNode = *member;
+    if (!IsPlausiblePointer(sceneNode)) {
+        return false;
+    }
+    const float* origin = (const float*)(sceneNode + originOffset);
+    if (!IsReadableMemory(origin, sizeof(float) * 3)) {
+        return false;
+    }
+
+    out->x = origin[0];
+    out->y = origin[1];
+    out->z = origin[2];
+
+    out->hasAngles = false;
+    out->pitch = 0.f;
+    out->yaw = 0.f;
+    int angleOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
+    if (angleOffset == -1) {
+        angleOffset = GetSchemaOffset(FIELD_PAWN_V_ANGLE);
+    }
+    if (angleOffset != -1) {
+        const float* ang = (const float*)((const uint8_t*)pawn->m_pInstance + angleOffset);
+        if (IsReadableMemory(ang, sizeof(float) * 3)) {
+            out->pitch = ang[0];
+            out->yaw = ang[1];
+            out->hasAngles = true;
+        }
+    }
+
+    out->hasClip = false;
+    out->weaponEntityIndex = 0;
+    out->clip = 0;
+    int servicesOffset = GetSchemaOffset(FIELD_PAWN_WEAPON_SERVICES);
+    int activeWeaponOffset = GetSchemaOffset(FIELD_WEAPON_SERVICES_ACTIVE_WEAPON);
+    int clipOffset = GetSchemaOffset(FIELD_WEAPON_CLIP1);
+    if (servicesOffset != -1 && activeWeaponOffset != -1 && clipOffset != -1) {
+        uint8_t** servicesMember = (uint8_t**)((uint8_t*)pawn->m_pInstance + servicesOffset);
+        if (IsReadableMemory(servicesMember, sizeof(void*)) && IsPlausiblePointer(*servicesMember)) {
+            const CEntityHandle* weaponHandle = (const CEntityHandle*)(*servicesMember + activeWeaponOffset);
+            if (IsReadableMemory(weaponHandle, sizeof(CEntityHandle)) && weaponHandle->IsValid()) {
+                CEntityIdentity* weapon = GetEntityIdentity(entitySystem, weaponHandle->GetEntryIndex());
+                if (weapon != NULL && weapon->m_pInstance != NULL) {
+                    const int32_t* clipValue = (const int32_t*)((const uint8_t*)weapon->m_pInstance + clipOffset);
+                    if (IsReadableMemory(clipValue, sizeof(int32_t))) {
+                        out->weaponEntityIndex = weaponHandle->GetEntryIndex();
+                        out->clip = *clipValue;
+                        out->hasClip = true;
+                    }
+                }
+            }
+        }
+    }
+
+    out->health = -1;
+    int healthOffset = GetSchemaOffset(FIELD_PAWN_HEALTH);
+    if (healthOffset != -1) {
+        const int32_t* hpPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + healthOffset);
+        if (IsReadableMemory(hpPtr, sizeof(int32_t))) {
+            out->health = *hpPtr;
+        }
+    }
+
+    out->shotsFired = -1;
+    int shotsOffset = GetSchemaOffset(FIELD_PAWN_SHOTS_FIRED);
+    if (shotsOffset != -1) {
+        const int32_t* shotsPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + shotsOffset);
+        if (IsReadableMemory(shotsPtr, sizeof(int32_t))) {
+            out->shotsFired = *shotsPtr;
+        }
+    }
+
+    out->roundDamageDealt = -1.f;
+    int trackingOffset = GetSchemaOffset(FIELD_CONTROLLER_ACTION_TRACKING);
+    int dmgOffset = GetSchemaOffset(FIELD_ACTION_TRACKING_DAMAGE);
+    if (trackingOffset != -1 && dmgOffset != -1) {
+        uint8_t* const* trackingPtr = (uint8_t* const*)((const uint8_t*)controller->m_pInstance + trackingOffset);
+        if (IsReadableMemory(trackingPtr, sizeof(void*)) && IsPlausiblePointer(*trackingPtr)) {
+            const float* dmgPtr = (const float*)(*trackingPtr + dmgOffset);
+            if (IsReadableMemory(dmgPtr, sizeof(float))) {
+                out->roundDamageDealt = *dmgPtr;
+            }
+        }
+    }
+
+    return true;
+}

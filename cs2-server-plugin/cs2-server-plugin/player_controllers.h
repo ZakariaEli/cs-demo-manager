@@ -52,6 +52,24 @@ bool GetPlayerPawnEyeAngles(int controllerEntityIndex, uint64_t steamId, PawnEye
 bool GetPlayerCombatStats(int controllerEntityIndex, uint64_t steamId, int* health, int* shotsFired,
                           float* roundDamageDealt);
 
+struct PlayerTickTelemetry {
+    float x;
+    float y;
+    float z;
+    float pitch;
+    float yaw;
+    bool hasAngles;
+    int weaponEntityIndex;
+    int clip;
+    bool hasClip;
+    int health;
+    int shotsFired;
+    float roundDamageDealt;
+};
+
+// Reads position, view angles, weapon clip, and combat stats in a single entity lookup (call once per demo tick).
+bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerTickTelemetry* out);
+
 // Entity index of the weapon the player holds and the bullets left in its magazine (-1 for a knife or a grenade).
 // False while the weapon can't be read.
 bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int* weaponEntityIndex, int* clip);

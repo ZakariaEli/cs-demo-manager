@@ -245,7 +245,7 @@ constexpr float RESIZE_GRIP_SIZE = 18.f;
 
 std::atomic<bool> hasCustomPosition{false};
 std::atomic<float> customFractionX{0.5f};
-std::atomic<float> customFractionY{0.82f};
+std::atomic<float> customFractionY{0.72f};
 std::atomic<float> customBaseWidth{560.f};
 std::atomic<float> customBaseHeight{235.f};
 
@@ -523,8 +523,8 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
         float y1 = toY(curr.speed);
         bool fast = curr.speed > limit;
         ImU32 lineCol = fast ? orange : white;
-       ImU32 fillCol = WithAlpha(fast ? orange : white, fast ? 0.16f : 0.08f);
-        
+        ImU32 fillCol = WithAlpha(fast ? orange : white, fast ? 0.16f : 0.08f);
+
         drawList->AddQuadFilled(ImVec2(x0, y0), ImVec2(x1, y1), ImVec2(x1, graphBottom),
                                 ImVec2(x0, graphBottom), fillCol);
         drawList->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), lineCol, 2.5f * scale);

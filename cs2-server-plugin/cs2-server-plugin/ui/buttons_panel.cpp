@@ -20,65 +20,47 @@ constexpr uint64_t BUTTON_RELOAD = 0x2000;
 constexpr uint64_t BUTTON_SPEED = 0x10000;
 constexpr uint64_t BUTTON_LOOK_AT_WEAPON = 0x800000000;
 
-constexpr ImU32 pressedColor = overlayActiveColor.ToU32();
-constexpr ImU32 releasedColor = overlayIdleColor.ToU32();
-constexpr ImU32 pressedBorderColor = overlayActiveBorderColor.ToU32();
-constexpr ImU32 releasedBorderColor = overlayIdleBorderColor.ToU32();
-constexpr ImU32 textColor = overlayTextColor.ToU32();
+constexpr ImU32 keyIdleFill = IM_COL32(18, 21, 27, 175);
+constexpr ImU32 keyIdleBorder = IM_COL32(64, 72, 86, 170);
+constexpr ImU32 keyIdleText = IM_COL32(215, 222, 232, 235);
+
+constexpr ImU32 keyPressedFill = IM_COL32(132, 235, 65, 230);
+constexpr ImU32 keyPressedBorder = IM_COL32(170, 250, 110, 255);
+constexpr ImU32 keyPressedText = IM_COL32(14, 17, 22, 255);
 
 static void DrawKey(ImDrawList* drawList, ImVec2 position, ImVec2 size, const char* label, bool isPressed,
                     float scale) {
     ImVec2 end = ImVec2(position.x + size.x, position.y + size.y);
-    float rounding = 4.f * scale;
-    drawList->AddRectFilled(position, end, isPressed ? pressedColor : releasedColor, rounding);
-    drawList->AddRect(position, end, isPressed ? pressedBorderColor : releasedBorderColor, rounding, 0, 2.f * scale);
+    float rounding = 7.f * scale;
+    drawList->AddRectFilled(position, end, isPressed ? keyPressedFill : keyIdleFill, rounding);
+    drawList->AddRect(position, end, isPressed ? keyPressedBorder : keyIdleBorder, rounding, 0,
+                      (isPressed ? 1.5f : 1.1f) * scale);
 
-    float fontSize = ImGui::GetFontSize() * scale;
+    float fontSize = ImGui::GetFontSize() * scale * 0.92f;
     ImVec2 textSize = ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.f, label);
     ImVec2 textPosition = ImVec2(position.x + (size.x - textSize.x) * 0.5f, position.y + (size.y - textSize.y) * 0.5f);
-    drawList->AddText(ImGui::GetFont(), fontSize, textPosition, textColor, label);
+    drawList->AddText(ImGui::GetFont(), fontSize, textPosition, isPressed ? keyPressedText : keyIdleText, label);
 }
 
-// Only the upper part of a mouse seen from above: the two buttons, rounded on top like the front of the shell and
-// left open at the bottom, with the wheel between them.
 static void DrawMouse(ImDrawList* drawList, ImVec2 position, ImVec2 size, bool isLeftPressed, bool isRightPressed,
                       float scale) {
     ImVec2 end = ImVec2(position.x + size.x, position.y + size.y);
-    float rounding = size.x * 0.42f;
+    float rounding = size.x * 0.45f;
     float gap = 3.f * scale;
     float middle = position.x + size.x * 0.5f;
 
-    drawList->AddRectFilled(position, ImVec2(middle - gap * 0.5f, end.y), isLeftPressed ? pressedColor : releasedColor,
-                            rounding, ImDrawFlags_RoundCornersTopLeft);
-    drawList->AddRectFilled(ImVec2(middle + gap * 0.5f, position.y), end, isRightPressed ? pressedColor : releasedColor,
-                            rounding, ImDrawFlags_RoundCornersTopRight);
+    drawList->AddRectFilled(position, ImVec2(middle - gap * 0.5f, end.y),
+                            isLeftPressed ? keyPressedFill : keyIdleFill, rounding, ImDrawFlags_RoundCornersTopLeft);
+    drawList->AddRectFilled(ImVec2(middle + gap * 0.5f, position.y), end,
+                            isRightPressed ? keyPressedFill : keyIdleFill, rounding, ImDrawFlags_RoundCornersTopRight);
 
-    // Wheel, drawn for shape only, no button of the mask maps to it.
-    float wheelWidth = 5.f * scale;
+    float wheelWidth = 4.f * scale;
     drawList->AddRectFilled(ImVec2(middle - wheelWidth * 0.5f, position.y + size.y * 0.22f),
-                            ImVec2(middle + wheelWidth * 0.5f, position.y + size.y * 0.72f),
-                            IM_COL32(110, 110, 110, 220), wheelWidth * 0.5f);
+                            ImVec2(middle + wheelWidth * 0.5f, position.y + size.y * 0.65f),
+                            IM_COL32(130, 138, 150, 200), wheelWidth * 0.5f);
 
-    drawList->AddRect(position, end, (isLeftPressed || isRightPressed) ? pressedBorderColor : releasedBorderColor,
-                      rounding, ImDrawFlags_RoundCornersTop, 2.f * scale);
-}
-
-static void DrawSpeed(ImDrawList* drawList, ImVec2 position, ImVec2 size, float speed, float scale) {
-    char value[16];
-    snprintf(value, sizeof(value), "%d", (int)(speed + 0.5f));
-    const char* unit = " u/s";
-
-    ImFont* font = ImGui::GetFont();
-    float valueFontSize = ImGui::GetFontSize() * scale * 1.4f;
-    float unitFontSize = ImGui::GetFontSize() * scale;
-    ImVec2 valueSize = font->CalcTextSizeA(valueFontSize, FLT_MAX, 0.f, value);
-    ImVec2 unitSize = font->CalcTextSizeA(unitFontSize, FLT_MAX, 0.f, unit);
-
-    float valueLeft = position.x + (size.x - valueSize.x - unitSize.x) * 0.5f;
-    float valueTop = position.y + (size.y - valueSize.y) * 0.5f;
-    drawList->AddText(font, valueFontSize, ImVec2(valueLeft, valueTop), textColor, value);
-    drawList->AddText(font, unitFontSize, ImVec2(valueLeft + valueSize.x, valueTop + valueSize.y - unitSize.y),
-                      overlayMutedTextColor.ToU32(), unit);
+    drawList->AddRect(position, end, (isLeftPressed || isRightPressed) ? keyPressedBorder : keyIdleBorder, rounding,
+                      ImDrawFlags_RoundCornersTop, 1.2f * scale);
 }
 
 ButtonsPanelLayout DrawButtonsPanel(const ButtonsPanelState& state, ImVec2 displaySize) {
@@ -89,18 +71,16 @@ ButtonsPanelLayout DrawButtonsPanel(const ButtonsPanelState& state, ImVec2 displ
 
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
 
-    // Keep the same proportions whatever the resolution is, 1080p being the reference, times the factor the user set.
     float scale = displaySize.y / 1080.f * state.scale;
-    float keySize = 46.f * scale;
-    float spacing = 6.f * scale;
-    float padding = 12.f * scale;
-    float wideKeyWidth = keySize * 2.4f;
+    float keySize = 42.f * scale;
+    float spacing = 5.f * scale;
+    float padding = 8.f * scale;
+    float wideKeyWidth = keySize * 2.15f;
 
     float keyboardWidth = wideKeyWidth + spacing + keySize * 3 + spacing * 2;
-    float mouseWidth = keySize * 1.7f;
-    float contentWidth = keyboardWidth + spacing * 3 + mouseWidth;
-    float speedHeight = keySize * 0.7f;
-    float contentHeight = keySize * 3 + spacing * 3 + speedHeight;
+    float mouseWidth = keySize * 1.45f;
+    float contentWidth = keyboardWidth + spacing * 2.5f + mouseWidth;
+    float contentHeight = keySize * 3 + spacing * 2;
     ImVec2 panelSize = ImVec2(contentWidth + padding * 2, contentHeight + padding * 2);
 
     ImVec2 panelPosition =
@@ -109,21 +89,21 @@ ButtonsPanelLayout DrawButtonsPanel(const ButtonsPanelState& state, ImVec2 displ
     panelPosition.y = ClampToRange(panelPosition.y, 0.f, displaySize.y - panelSize.y);
 
     ImVec2 panelEnd = ImVec2(panelPosition.x + panelSize.x, panelPosition.y + panelSize.y);
-    drawList->AddRectFilled(
-        panelPosition, panelEnd,
-        ImGui::ColorConvertFloat4ToU32(ToBackgroundColor(overlayPanelBackgroundColor, state.backgroundOpacity)),
-        8.f * scale);
-    drawList->AddRect(panelPosition, panelEnd,
-                      state.isHighlighted ? overlayHighlightedBorderColor.ToU32() : overlayBorderColor.ToU32(),
-                      8.f * scale, 0, 2.f * scale);
+
+    // No background box by default; only show a subtle outline + resize grip when hovered or dragged.
+    if (state.isHighlighted) {
+        drawList->AddRect(panelPosition, panelEnd, overlayHighlightedBorderColor.ToU32(), 8.f * scale, 0, 1.5f * scale);
+        float g = 10.f * scale;
+        ImU32 gripCol = overlayMutedTextColor.ToU32();
+        drawList->AddLine(ImVec2(panelEnd.x - g - 3.f * scale, panelEnd.y - 3.f * scale),
+                          ImVec2(panelEnd.x - 3.f * scale, panelEnd.y - g - 3.f * scale), gripCol, 1.5f * scale);
+    }
 
     float left = panelPosition.x + padding;
     float top = panelPosition.y + padding;
     float movementLeft = left + wideKeyWidth + spacing;
     float bottomTop = top + (keySize + spacing) * 2;
 
-    // Inspect, Walk and Duck stacked on the left, WASD on the right with Reload and Use under it, like a keyboard
-    // viewer: Shift sits above Ctrl and Ctrl is the bottom-left key.
     DrawKey(drawList, ImVec2(left, top), ImVec2(wideKeyWidth, keySize), "INSPECT",
             (state.buttons & BUTTON_LOOK_AT_WEAPON) != 0, scale);
     DrawKey(drawList, ImVec2(left, top + keySize + spacing), ImVec2(wideKeyWidth, keySize), "WALK",
@@ -147,15 +127,11 @@ ButtonsPanelLayout DrawButtonsPanel(const ButtonsPanelState& state, ImVec2 displ
     DrawKey(drawList, ImVec2(movementLeft + (keySize + spacing) * 2, top + keySize + spacing), ImVec2(keySize, keySize),
             "D", (state.buttons & BUTTON_MOVE_RIGHT) != 0, scale);
 
-    // The mouse takes the first two rows of its column, the jump key sits under it on the last row.
-    float mouseLeft = left + keyboardWidth + spacing * 3;
+    float mouseLeft = left + keyboardWidth + spacing * 2.5f;
     DrawMouse(drawList, ImVec2(mouseLeft, top), ImVec2(mouseWidth, keySize * 2 + spacing),
               (state.buttons & BUTTON_ATTACK) != 0, (state.buttons & BUTTON_ATTACK2) != 0, scale);
     DrawKey(drawList, ImVec2(mouseLeft, bottomTop), ImVec2(mouseWidth, keySize), "JUMP",
             (state.buttons & BUTTON_JUMP) != 0, scale);
-
-    DrawSpeed(drawList, ImVec2(left, bottomTop + keySize + spacing), ImVec2(contentWidth, speedHeight), state.speed,
-              scale);
 
     layout.position = panelPosition;
     layout.size = panelSize;

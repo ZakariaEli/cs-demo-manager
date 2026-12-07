@@ -116,6 +116,7 @@ static void SetOverlaySpeed(float speed) {
 static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
+    lastOverlayTelemetryTick = -1;
     AccuracyPanelReset();
     MousePanelReset();
 }
@@ -203,31 +204,37 @@ static void UpdateTarget() {
 }
 
 // Feeds the accuracy graph with the spectated player's position and buttons.
-static void UpdateAccuracyPanel(int tick) {
-    if (!IsAccuracyPanelVisible() || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
+static int lastOverlayTelemetryTick = -1;
+
+static void UpdateOverlayTelemetry(int tick) {
+    if (tick == lastOverlayTelemetryTick) {
+        return;
+    }
+    lastOverlayTelemetryTick = tick;
+
+    bool needAccuracy = IsAccuracyPanelVisible();
+    bool needMouse = IsMousePanelVisible();
+    if ((!needAccuracy && !needMouse) || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
         return;
     }
 
-    PawnPosition position;
-    if (!GetPlayerPawnPosition(overlayControllerEntityIndex, overlaySteamId, &position)) {
-        AccuracyPanelReset();
+    PlayerTickTelemetry telemetry = {};
+    if (!GetPlayerTickTelemetry(overlayControllerEntityIndex, overlaySteamId, &telemetry)) {
+        if (needAccuracy) AccuracyPanelReset();
+        if (needMouse) MousePanelReset();
         return;
     }
 
-    AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot));
-
-    // The bullets fired come from the weapon's ammo. When it can't be read the clicks are used instead.
-    int weaponEntityIndex = 0;
-    int clip = 0;
-    if (GetPlayerActiveWeaponClip(overlayControllerEntityIndex, overlaySteamId, &weaponEntityIndex, &clip)) {
-        AccuracyPanelAddAmmo(tick, weaponEntityIndex, clip);
+    uint64_t buttons = GetPlayerButtons(overlayPlayerSlot);
+    if (needAccuracy) {
+        AccuracyPanelAddPosition(tick, telemetry.x, telemetry.y, buttons);
+        if (telemetry.hasClip) {
+            AccuracyPanelAddAmmo(tick, telemetry.weaponEntityIndex, telemetry.clip);
+        }
+        AccuracyPanelAddCombat(tick, telemetry.health, telemetry.shotsFired, telemetry.roundDamageDealt);
     }
-
-    int health = -1;
-    int shotsFired = -1;
-    float roundDamageDealt = -1.f;
-    if (GetPlayerCombatStats(overlayControllerEntityIndex, overlaySteamId, &health, &shotsFired, &roundDamageDealt)) {
-        AccuracyPanelAddCombat(tick, health, shotsFired, roundDamageDealt);
+    if (needMouse && telemetry.hasAngles) {
+        MousePanelAddSample(tick, telemetry.pitch, telemetry.yaw, buttons);
     }
 }
 
@@ -239,15 +246,7 @@ void UpdateButtonsOverlayTarget(int tick) {
 
     UpdateTarget();
     UpdateSpeed(tick);
-    UpdateAccuracyPanel(tick);
-    if (IsMousePanelVisible() && overlayControllerEntityIndex != 0 && overlayPlayerSlot >= 0) {
-        PawnEyeAngles angles;
-        if (GetPlayerPawnEyeAngles(overlayControllerEntityIndex, overlaySteamId, &angles)) {
-            MousePanelAddSample(tick, angles.pitch, angles.yaw, GetPlayerButtons(overlayPlayerSlot));
-        } else {
-            MousePanelReset();
-        }
-    }
+    UpdateOverlayTelemetry(tick);
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {
