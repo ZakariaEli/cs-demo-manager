@@ -52,8 +52,10 @@ SRC_FILES = main.cpp \
 			buttons_overlay_target.cpp \
 			./ui/accuracy_panel.cpp \
 			./ui/mouse_panel.cpp \
+			./ui/voice_picker_panel.cpp \
 			./cvars/csdm_accuracy_graph.cpp \
 			./cvars/csdm_mouse_graph.cpp \
+			./cvars/csdm_voice_picker.cpp \
 			playback_overlay.cpp \
 			playback_overlay_linux.cpp \
 			playback_seek.cpp \

@@ -69,6 +69,9 @@
     <ClInclude Include="ui\buttons_panel.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
+    <ClInclude Include="ui\voice_picker_panel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="ui\mouse_panel.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -235,6 +238,12 @@
     </ClCompile>
     <ClCompile Include="ui\buttons_panel.cpp">
       <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\voice_picker_panel.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="cvars\csdm_voice_picker.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ui\mouse_panel.cpp">
       <Filter>Source Files</Filter>

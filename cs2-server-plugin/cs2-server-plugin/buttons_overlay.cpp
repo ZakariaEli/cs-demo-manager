@@ -14,6 +14,7 @@
 #include "overlay.h"
 #include "ui/accuracy_panel.h"
 #include "ui/mouse_panel.h"
+#include "ui/voice_picker_panel.h"
 #include "ui/buttons_panel.h"
 
 static std::atomic<bool> isOverlayVisible{false};
@@ -71,7 +72,7 @@ static void MovePanelTo(float x, float y) {
 }
 
 bool ButtonsOverlayHandleMouseDown(float x, float y) {
-    if (AccuracyPanelHandleMouseDown(x, y) || MousePanelHandleMouseDown(x, y)) {
+    if (VoicePickerHandleMouseDown(x, y) || AccuracyPanelHandleMouseDown(x, y) || MousePanelHandleMouseDown(x, y)) {
         return true;
     }
 
@@ -96,7 +97,7 @@ bool ButtonsOverlayHandleMouseDown(float x, float y) {
 }
 
 bool ButtonsOverlayHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
-    if (AccuracyPanelHandleMouseMove(x, y, isLeftButtonHeld) || MousePanelHandleMouseMove(x, y, isLeftButtonHeld)) {
+    if (VoicePickerHandleMouseMove(x, y, isLeftButtonHeld) || AccuracyPanelHandleMouseMove(x, y, isLeftButtonHeld) || MousePanelHandleMouseMove(x, y, isLeftButtonHeld)) {
         return true;
     }
 
@@ -125,7 +126,7 @@ bool ButtonsOverlayHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
 }
 
 bool ButtonsOverlayHandleMouseUp(float x, float y) {
-    if (AccuracyPanelHandleMouseUp(x, y) || MousePanelHandleMouseUp(x, y)) {
+    if (VoicePickerHandleMouseUp(x, y) || AccuracyPanelHandleMouseUp(x, y) || MousePanelHandleMouseUp(x, y)) {
         return true;
     }
 
@@ -139,10 +140,10 @@ bool ButtonsOverlayHandleMouseUp(float x, float y) {
     return true;
 }
 
-void ButtonsOverlayCancelDrag() { isDraggingPanel = false; isResizingPanel = false; AccuracyPanelCancelDrag(); MousePanelCancelDrag(); }
+void ButtonsOverlayCancelDrag() { isDraggingPanel = false; isResizingPanel = false; VoicePickerCancelDrag(); AccuracyPanelCancelDrag(); MousePanelCancelDrag(); }
 
 bool ButtonsOverlayIsMouseBusy() {
-    if (isDraggingPanel || isResizingPanel || AccuracyPanelIsMouseBusy() || MousePanelIsMouseBusy()) {
+    if (isDraggingPanel || isResizingPanel || VoicePickerIsMouseBusy() || AccuracyPanelIsMouseBusy() || MousePanelIsMouseBusy()) {
         return true;
     }
 
@@ -176,17 +177,16 @@ void ButtonsOverlayDrawFrame(float width, float height) {
         state.fractionY = panelFractionY;
         state.isHighlighted = IsPanelHighlighted();
         state.backgroundOpacity = GetOverlayBackgroundOpacity();
-        float baseScale = GetOverlayScale();
         state.scale = GetOverlayScale() * customButtonsScale;
         ButtonsPanelLayout layout = DrawButtonsPanel(state, displaySize);
         PublishPanelLayout(layout, displaySize);
         // The accuracy graph follows the keys panel, so dragging the keys panel moves both.
         if (IsAccuracyPanelVisible()) {
-            float accuracyScale = displaySize.y / 1080.f * baseScale;
+            float accuracyScale = displaySize.y / 1080.f * state.scale;
             DrawAccuracyPanel(layout.position, layout.size, displaySize, accuracyScale, state.backgroundOpacity);
         }
         if (IsMousePanelVisible()) {
-            float mouseScale = displaySize.y / 1080.f * baseScale;
+            float mouseScale = displaySize.y / 1080.f * state.scale;
             DrawMousePanel(layout.position, layout.size, displaySize, mouseScale, state.backgroundOpacity);
         }
     } else {

@@ -190,6 +190,7 @@ del *.pdb</Command>
     <ClInclude Include="ui\buttons_panel.h" />
     <ClInclude Include="ui\accuracy_panel.h" />
     <ClInclude Include="ui\mouse_panel.h" />
+    <ClInclude Include="ui\voice_picker_panel.h" />
     <ClInclude Include="clock.h" />
     <ClInclude Include="maths.h" />
     <ClInclude Include="ui\overlay_palette.h" />
@@ -255,6 +256,8 @@ del *.pdb</Command>
     <ClCompile Include="ui\buttons_panel.cpp" />
     <ClCompile Include="ui\accuracy_panel.cpp" />
     <ClCompile Include="ui\mouse_panel.cpp" />
+    <ClCompile Include="ui\voice_picker_panel.cpp" />
+    <ClCompile Include="cvars\csdm_voice_picker.cpp" />
     <ClCompile Include="cvars\csdm_mouse_graph.cpp" />
     <ClCompile Include="cvars\csdm_accuracy_graph.cpp" />
     <ClCompile Include="playback_overlay.cpp" />
