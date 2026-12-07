@@ -80,7 +80,8 @@ void ClearLocked() {
 
 bool HasShotNearTick(int tick, int tolerance) {
     for (auto it = shots.rbegin(); it != shots.rend(); ++it) {
-        if (abs(it->tick - tick) <= tolerance) {
+        int gap = it->tick > tick ? it->tick - tick : tick - it->tick;
+        if (gap <= tolerance) {
             return true;
         }
         if (it->tick < tick - tolerance) {
@@ -522,11 +523,10 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
         float y1 = toY(curr.speed);
         bool fast = curr.speed > limit;
         ImU32 lineCol = fast ? orange : white;
-        ImU32 fillTop = WithAlpha(fast ? orange : white, fast ? 0.24f : 0.10f);
-        ImU32 fillBot = WithAlpha(fast ? orange : white, 0.02f);
-
-        drawList->AddQuadFilledMultiColor(ImVec2(x0, y0), ImVec2(x1, y1), ImVec2(x1, graphBottom),
-                                          ImVec2(x0, graphBottom), fillTop, fillTop, fillBot, fillBot);
+       ImU32 fillCol = WithAlpha(fast ? orange : white, fast ? 0.16f : 0.08f);
+        
+        drawList->AddQuadFilled(ImVec2(x0, y0), ImVec2(x1, y1), ImVec2(x1, graphBottom),
+                                ImVec2(x0, graphBottom), fillCol);
         drawList->AddLine(ImVec2(x0, y0), ImVec2(x1, y1), lineCol, 2.5f * scale);
     }
 
