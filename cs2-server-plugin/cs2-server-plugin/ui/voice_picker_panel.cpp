@@ -157,8 +157,8 @@ bool VoicePickerHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
     }
     float w = r.x1 - r.x0;
     float h = r.y1 - r.y0;
-    float nx = ClampToRange(x - dragOffsetX, 0.f, std::max(0.f, dw - w));
-    float ny = ClampToRange(y - dragOffsetY, 0.f, std::max(0.f, dh - h));
+    float nx = ClampToRange(x - dragOffsetX, 0.f, (std::max)(0.f, dw - w));
+    float ny = ClampToRange(y - dragOffsetY, 0.f, (std::max)(0.f, dh - h));
     pickerFracX = (nx + w * 0.5f) / dw;
     pickerFracY = (ny + h * 0.5f) / dh;
     return true;
