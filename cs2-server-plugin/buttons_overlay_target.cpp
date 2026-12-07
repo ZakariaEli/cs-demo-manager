@@ -222,6 +222,13 @@ static void UpdateAccuracyPanel(int tick) {
     if (GetPlayerActiveWeaponClip(overlayControllerEntityIndex, overlaySteamId, &weaponEntityIndex, &clip)) {
         AccuracyPanelAddAmmo(tick, weaponEntityIndex, clip);
     }
+
+    int health = -1;
+    int shotsFired = -1;
+    float roundDamageDealt = -1.f;
+    if (GetPlayerCombatStats(overlayControllerEntityIndex, overlaySteamId, &health, &shotsFired, &roundDamageDealt)) {
+        AccuracyPanelAddCombat(tick, health, shotsFired, roundDamageDealt);
+    }
 }
 
 void UpdateButtonsOverlayTarget(int tick) {

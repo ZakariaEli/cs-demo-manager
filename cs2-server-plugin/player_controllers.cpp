@@ -344,6 +344,60 @@ bool GetPlayerPawnEyeAngles(int controllerEntityIndex, uint64_t steamId, PawnEye
     return true;
 }
 
+bool GetPlayerCombatStats(int controllerEntityIndex, uint64_t steamId, int* health, int* shotsFired,
+                          float* roundDamageDealt) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL || controller->m_pInstance == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL || pawn->m_pInstance == NULL) {
+        return false;
+    }
+
+    int hp = -1;
+    int healthOffset = GetSchemaOffset(FIELD_PAWN_HEALTH);
+    if (healthOffset != -1) {
+        const int32_t* hpPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + healthOffset);
+        if (IsReadableMemory(hpPtr, sizeof(int32_t))) {
+            hp = *hpPtr;
+        }
+    }
+
+    int shots = -1;
+    int shotsOffset = GetSchemaOffset(FIELD_PAWN_SHOTS_FIRED);
+    if (shotsOffset != -1) {
+        const int32_t* shotsPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + shotsOffset);
+        if (IsReadableMemory(shotsPtr, sizeof(int32_t))) {
+            shots = *shotsPtr;
+        }
+    }
+
+    float dmg = -1.f;
+    int trackingOffset = GetSchemaOffset(FIELD_CONTROLLER_ACTION_TRACKING);
+    int dmgOffset = GetSchemaOffset(FIELD_ACTION_TRACKING_DAMAGE);
+    if (trackingOffset != -1 && dmgOffset != -1) {
+        uint8_t* const* trackingPtr = (uint8_t* const*)((const uint8_t*)controller->m_pInstance + trackingOffset);
+        if (IsReadableMemory(trackingPtr, sizeof(void*)) && IsPlausiblePointer(*trackingPtr)) {
+            const float* dmgPtr = (const float*)(*trackingPtr + dmgOffset);
+            if (IsReadableMemory(dmgPtr, sizeof(float))) {
+                dmg = *dmgPtr;
+            }
+        }
+    }
+
+    *health = hp;
+    *shotsFired = shots;
+    *roundDamageDealt = dmg;
+    return true;
+}
+
 bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int* weaponEntityIndex, int* clip) {
     uint8_t* entitySystem = GetEntitySystem();
     if (entitySystem == NULL || !ResolveSchemaFields()) {
