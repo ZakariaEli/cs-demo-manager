@@ -173,6 +173,7 @@ static void UpdateSpeed(int tick) {
     SetOverlaySpeed(GetHorizontalDistance(oldest, sample) / elapsedSeconds);
 }
 
+static int lastOverlayTelemetryTick = -1;
 void ResetButtonsOverlayTarget() {
     overlayControllerEntityIndex = 0;
     overlayPlayerSlot = -1;
@@ -204,7 +205,6 @@ static void UpdateTarget() {
 }
 
 // Feeds the accuracy graph with the spectated player's position and buttons.
-static int lastOverlayTelemetryTick = -1;
 
 static void UpdateOverlayTelemetry(int tick) {
     if (tick == lastOverlayTelemetryTick) {
