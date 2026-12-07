@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cfloat>
+#include <cmath>
 #include <cstdio>
 
 #include "imgui.h"
@@ -76,6 +77,32 @@ static bool IsPanelAutoHidden(const PlaybackPanelState& state) {
     return state.autoHideDelay > 0.f && now - lastMouseActivityTime >= state.autoHideDelay;
 }
 
+
+static const TimelineKill* FindDeathToSeekTo(const PlaybackTimeline& timeline, int tick, uint64_t victimSteamId,
+                                             bool forward) {
+    const TimelineKill* best = NULL;
+    int bestTick = 0;
+    int margin = playbackTickrate;
+    for (const TimelineKill& kill : timeline.kills) {
+        if (victimSteamId != 0 && kill.victimSteamId != victimSteamId) {
+            continue;
+        }
+        int seekTick = GetKillSeekTick(kill);
+        if (forward) {
+            if (seekTick > tick + margin && (best == NULL || seekTick < bestTick)) {
+                best = &kill;
+                bestTick = seekTick;
+            }
+        } else {
+            if (seekTick < tick - margin && (best == NULL || seekTick > bestTick)) {
+                best = &kill;
+                bestTick = seekTick;
+            }
+        }
+    }
+    return best;
+}
+
 PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const PlaybackTimeline& timeline) {
     PlaybackPanelActions actions = {};
 
@@ -106,14 +133,14 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
     ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, 8.f * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 2.f * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(spacing, (controlHeight - fontSize) * 0.5f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.f * scale);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.f * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, spacing));
     const int styleVarCount = 9;
 
     // Only the backgrounds are see-through, the controls on them stay readable.
     float backgroundOpacity = GetShownBackgroundOpacity(state);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ToBackgroundColor(overlayPanelBackgroundColor, backgroundOpacity * 0.45f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ToBackgroundColor(overlayPanelBackgroundColor, backgroundOpacity * 0.28f));
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ToBackgroundColor(overlayMenuBackgroundColor, backgroundOpacity));
     ImVec4 borderCol = overlayBorderColor.ToVec4(); borderCol.w *= 0.40f;
     ImGui::PushStyleColor(ImGuiCol_Border, borderCol);
@@ -234,6 +261,35 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
                 minimumContentWidth = maximumContentWidth;
             }
             float contentWidth = rowWidth > minimumContentWidth ? rowWidth : minimumContentWidth;
+
+            // Quick-action bar: < Death | < Kill | Kill > | Death >   and   0.05x | 0.1x | 0.5x | 1x | 2x
+            {
+                const TimelineKill* prevDeath = FindDeathToSeekTo(timeline, state.tick, state.spectatedSteamId, false);
+                const TimelineKill* prevKill = FindKillToSeekTo(timeline, state.tick, state.spectatedSteamId, false);
+                const TimelineKill* nextKill = FindKillToSeekTo(timeline, state.tick, state.spectatedSteamId, true);
+                const TimelineKill* nextDeath = FindDeathToSeekTo(timeline, state.tick, state.spectatedSteamId, true);
+
+                if (ImGui::Button("< Death") && prevDeath != NULL) AddKillSeekAction(actions, *prevDeath);
+                ImGui::SameLine();
+                if (ImGui::Button("< Kill") && prevKill != NULL) AddKillSeekAction(actions, *prevKill);
+                ImGui::SameLine();
+                if (ImGui::Button("Kill >") && nextKill != NULL) AddKillSeekAction(actions, *nextKill);
+                ImGui::SameLine();
+                if (ImGui::Button("Death >") && nextDeath != NULL) AddKillSeekAction(actions, *nextDeath);
+
+                const float quickSpeeds[] = {0.05f, 0.1f, 0.5f, 1.f, 2.f};
+                const char* quickLabels[] = {"0.05x", "0.1x", "0.5x", "1x", "2x"};
+                ImGui::SameLine(0.f, groupSpacing);
+                for (int qs = 0; qs < 5; qs++) {
+                    if (qs > 0) ImGui::SameLine(0.f, 4.f * scale);
+                    bool isCur = fabsf(state.speed - quickSpeeds[qs]) < 0.02f;
+                    if (ToggleButton(quickLabels[qs], isCur)) {
+                        PlaybackAction act = MakeAction(PLAYBACK_ACTION_SET_SPEED);
+                        act.speed = quickSpeeds[qs];
+                        AddAction(actions, act);
+                    }
+                }
+            }
 
             // Without the total ticks a click can't be mapped to a tick.
             if (state.totalTicks > 0) {
