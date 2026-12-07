@@ -112,7 +112,7 @@ static void SetOverlaySpeed(float speed) {
     overlaySpeed = speed;
     SetButtonsOverlaySpeed(speed);
 }
-
+static int lastOverlayTelemetryTick = -1;
 static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
@@ -173,7 +173,6 @@ static void UpdateSpeed(int tick) {
     SetOverlaySpeed(GetHorizontalDistance(oldest, sample) / elapsedSeconds);
 }
 
-static int lastOverlayTelemetryTick = -1;
 void ResetButtonsOverlayTarget() {
     overlayControllerEntityIndex = 0;
     overlayPlayerSlot = -1;
