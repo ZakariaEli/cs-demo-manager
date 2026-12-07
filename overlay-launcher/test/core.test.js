@@ -9,7 +9,7 @@ const gv = require('../core/gameversion');
 const gi = require('../core/gameinfo');
 const plugin = require('../core/plugin');
 const { parseManifest, evaluateCompat } = require('../core/manifest');
-const { buildLaunchArgs, buildCfg, validateDemoPath, parseTasklist } = require('../core/launch');
+const { buildLaunchArgs, buildCfg, validateDemoPath, stageDemoIfNeeded, parseTasklist } = require('../core/launch');
 const { analyzeLog } = require('../core/health');
 const { accuracyLimit, listWeaponPresets } = require('../core/weapons');
 const { buildManifest } = require('../tools/make-manifest');
@@ -137,7 +137,12 @@ test('launch: arguments, config file and demo path rules', () => {
   fs.writeFileSync(demo, 'x');
   assert.doesNotThrow(() => validateDemoPath(demo));
   assert.throws(() => validateDemoPath(path.join(dir, 'none.dem')), { code: 'DEMO_NOT_FOUND' });
-  assert.throws(() => validateDemoPath('C:\\démos\\a.dem'), { code: 'DEMO_PATH_CHARS' });
+  const nonAsciiDemo = path.join(dir, 'démos_match.dem');
+  fs.writeFileSync(nonAsciiDemo, 'demo-bytes');
+  assert.doesNotThrow(() => validateDemoPath(nonAsciiDemo));
+  const fakeCs2 = path.join(dir, 'cs2');
+  assert.equal(stageDemoIfNeeded(nonAsciiDemo, fakeCs2), 'replays/_overlay_launch.dem');
+  assert.equal(fs.readFileSync(path.join(fakeCs2, 'game', 'csgo', 'replays', '_overlay_launch.dem'), 'utf8'), 'demo-bytes');
   assert.throws(() => validateDemoPath('C:\\demos\\a.txt'), { code: 'DEMO_INVALID' });
   assert.throws(() => validateDemoPath(''), { code: 'DEMO_MISSING' });
 

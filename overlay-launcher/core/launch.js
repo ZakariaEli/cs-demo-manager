@@ -13,14 +13,20 @@ function clampNumber(value, min, max, fallback) {
   return Math.min(max, Math.max(min, number));
 }
 
-// CS2 can't open a demo whose path has other characters than basic Latin ones.
+// CS2 can't open a demo whose path has non-ASCII characters directly; stage it into csgo/replays when needed.
 function validateDemoPath(demoPath) {
   if (!demoPath || typeof demoPath !== 'string') throw new LauncherError('DEMO_MISSING', 'Choose a demo first.');
   if (!demoPath.toLowerCase().endsWith('.dem')) throw new LauncherError('DEMO_INVALID', 'The file must be a .dem demo.');
-  if (!/^[\x20-\x7E]*$/.test(demoPath)) {
-    throw new LauncherError('DEMO_PATH_CHARS', 'CS2 cannot open a demo whose path has accents or special characters. Move it to a simple folder such as C:\\demos.');
-  }
   if (!fs.existsSync(demoPath)) throw new LauncherError('DEMO_NOT_FOUND', `Demo not found: ${demoPath}`);
+}
+
+function stageDemoIfNeeded(demoPath, cs2Dir) {
+  if (/^[\x20-\x7E]*$/.test(demoPath)) return demoPath;
+  const replaysDir = path.join(cs2Dir, 'game', 'csgo', 'replays');
+  fs.mkdirSync(replaysDir, { recursive: true });
+  const staged = path.join(replaysDir, '_overlay_launch.dem');
+  fs.copyFileSync(demoPath, staged);
+  return 'replays/_overlay_launch.dem';
 }
 
 // -insecure keeps the game off VAC protected servers: the plugin only loads in that mode.
@@ -40,6 +46,12 @@ function buildCfg(config) {
       'csdm_accuracy_graph 1',
       `csdm_accuracy_limit ${clampNumber(config.accuracyLimit, 10, 250, 73)}`,
       `csdm_accuracy_smoothing ${clampNumber(config.accuracySmoothing, 2, 32, 10)}`,
+    );
+  }
+  if (config.mouseGraph) {
+    lines.push(
+      'csdm_mouse_graph 1',
+      `csdm_mouse_graph_range ${clampNumber(config.mouseGraphRange, 1, 15, 4)}`,
     );
   }
   for (const line of String(config.extraCommands || '').split(/\r?\n/)) {
@@ -92,4 +104,4 @@ function spawnGame(exePath, args) {
   });
 }
 
-module.exports = { CFG_NAME, validateDemoPath, buildLaunchArgs, buildCfg, writeCfg, parseTasklist, isProcessRunning, killProcess, spawnGame };
+module.exports = { CFG_NAME, validateDemoPath, stageDemoIfNeeded, buildLaunchArgs, buildCfg, writeCfg, parseTasklist, isProcessRunning, killProcess, spawnGame };

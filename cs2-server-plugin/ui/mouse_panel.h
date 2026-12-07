@@ -22,6 +22,11 @@ void MousePanelReset();
 #ifdef _WIN32
 #include "imgui.h"
 
-// Draws the compact mouse movement & recoil widget beside the keys/accuracy panels.
 void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize, float scale, float opacity);
+
+bool MousePanelHandleMouseDown(float x, float y);
+bool MousePanelHandleMouseMove(float x, float y, bool isLeftButtonHeld);
+bool MousePanelHandleMouseUp(float x, float y);
+void MousePanelCancelDrag();
+bool MousePanelIsMouseBusy();
 #endif

@@ -157,7 +157,8 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
     // A fresh log, so the health check only sees this launch.
     fs.rmSync(paths.log, { force: true });
 
-    const args = launch.buildLaunchArgs({ demoPath, displayMode: config.displayMode, width: config.width, height: config.height });
+    const launchDemoPath = launch.stageDemoIfNeeded(demoPath, cs2.dir);
+    const args = launch.buildLaunchArgs({ demoPath: launchDemoPath, displayMode: config.displayMode, width: config.width, height: config.height });
     await d.spawnGame(paths.exe, args);
 
     if (withOverlay) {

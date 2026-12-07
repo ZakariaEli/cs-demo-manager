@@ -31,7 +31,11 @@ void AccuracyPanelReset();
 #ifdef _WIN32
 #include "imgui.h"
 
-// Draws the panel above the keys panel (below it when there is no room). `scale` is the resolution based scale times
-// the user's overlay scale, `opacity` the background opacity of the overlays.
 void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize, float scale, float opacity);
+
+bool AccuracyPanelHandleMouseDown(float x, float y);
+bool AccuracyPanelHandleMouseMove(float x, float y, bool isLeftButtonHeld);
+bool AccuracyPanelHandleMouseUp(float x, float y);
+void AccuracyPanelCancelDrag();
+bool AccuracyPanelIsMouseBusy();
 #endif

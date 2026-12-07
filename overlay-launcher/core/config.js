@@ -13,6 +13,8 @@ const DEFAULTS = {
   accuracyGraph: true,
   accuracyLimit: 73,
   accuracySmoothing: 10,
+  mouseGraph: true,
+  mouseGraphRange: 4,
   extraCommands: '', // extra console commands run at startup, one per line
   history: {}, // game version -> { tag, result } of the last launch with that plugin
   lastDemo: '',

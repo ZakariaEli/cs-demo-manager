@@ -13,7 +13,6 @@
 
 namespace {
 
-// Keep roughly 2 seconds of 64-tick history.
 constexpr int HISTORY_TICKS = 128;
 constexpr int MAX_GAP_TICKS = 32;
 constexpr uint64_t BUTTON_ATTACK = 0x1;
@@ -79,10 +78,8 @@ void MousePanelAddSample(int tick, float pitch, float yaw, uint64_t buttons) {
     if (hasLastAngles) {
         int elapsedTicks = tick - lastSampleTick;
         if (elapsedTicks < 0 || elapsedTicks > MAX_GAP_TICKS) {
-            // Seek or round jump: discard stale trail.
             ClearMouseLocked();
         } else {
-            // In Source 2, turning right decreases yaw, and looking/pulling down increases pitch.
             float dYaw = -NormalizeAngleDelta(yaw - lastYaw);
             float dPitch = pitch - lastPitch;
             bool isFiring = (buttons & BUTTON_ATTACK) != 0;
@@ -102,9 +99,51 @@ void MousePanelAddSample(int tick, float pitch, float yaw, uint64_t buttons) {
 
 #ifdef _WIN32
 
+#include "overlay.h"
 #include "overlay_palette.h"
 
 namespace {
+
+constexpr float MOUSE_RESIZE_GRIP = 16.f;
+
+std::atomic<bool> hasMouseCustomPos{false};
+std::atomic<float> mouseCustomFracX{0.25f};
+std::atomic<float> mouseCustomFracY{0.75f};
+std::atomic<float> mouseBaseSize{190.f};
+
+std::atomic<bool> isDraggingMouse{false};
+std::atomic<bool> isResizingMouse{false};
+
+std::atomic<float> mousePubLeft{0.f};
+std::atomic<float> mousePubTop{0.f};
+std::atomic<float> mousePubWidth{0.f};
+std::atomic<float> mousePubHeight{0.f};
+std::atomic<float> mousePubScale{1.f};
+std::atomic<float> mousePubDispW{0.f};
+std::atomic<float> mousePubDispH{0.f};
+
+float mouseDragOffsetX = 0.f;
+float mouseDragOffsetY = 0.f;
+float mouseResizeStartX = 0.f;
+float mouseResizeStartY = 0.f;
+float mouseResizeStartSize = 190.f;
+
+bool IsInsideMousePanel(float x, float y) {
+    float l = mousePubLeft;
+    float t = mousePubTop;
+    float w = mousePubWidth;
+    float h = mousePubHeight;
+    return w > 0.f && x >= l && x <= l + w && y >= t && y <= t + h;
+}
+
+bool IsInsideMouseGrip(float x, float y) {
+    float l = mousePubLeft;
+    float t = mousePubTop;
+    float w = mousePubWidth;
+    float h = mousePubHeight;
+    float grip = MOUSE_RESIZE_GRIP * mousePubScale;
+    return w > 0.f && x >= l + w - grip && x <= l + w && y >= t + h - grip && y <= t + h;
+}
 
 void AddMouseLabel(ImDrawList* drawList, ImVec2 position, float fontSize, ImU32 color, const char* text) {
     drawList->AddText(ImGui::GetFont(), fontSize, position, color, text);
@@ -118,8 +157,84 @@ ImU32 WithAlpha(ImU32 color, float alphaFactor) {
 
 }  // namespace
 
+bool MousePanelHandleMouseDown(float x, float y) {
+    if (!isMouseVisible || !IsInsideMousePanel(x, y)) {
+        return false;
+    }
+    if (IsInsideMouseGrip(x, y)) {
+        isResizingMouse = true;
+        mouseResizeStartX = x;
+        mouseResizeStartY = y;
+        mouseResizeStartSize = mouseBaseSize;
+        return true;
+    }
+    isDraggingMouse = true;
+    mouseDragOffsetX = x - mousePubLeft;
+    mouseDragOffsetY = y - mousePubTop;
+    return true;
+}
+
+bool MousePanelHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
+    if (!isDraggingMouse && !isResizingMouse) {
+        return false;
+    }
+    if (!isLeftButtonHeld) {
+        isDraggingMouse = false;
+        isResizingMouse = false;
+        return false;
+    }
+
+    float dw = mousePubDispW;
+    float dh = mousePubDispH;
+    float s = mousePubScale > 0.01f ? mousePubScale.load() : 1.f;
+    if (dw <= 0.f || dh <= 0.f) {
+        return true;
+    }
+
+    if (isResizingMouse) {
+        float delta = std::max((x - mouseResizeStartX) / s, (y - mouseResizeStartY) / s);
+        mouseBaseSize = ClampToRange(mouseResizeStartSize + delta, 130.f, 420.f);
+        return true;
+    }
+
+    float w = mousePubWidth;
+    float h = mousePubHeight;
+    float nx = ClampToRange(x - mouseDragOffsetX, 0.f, std::max(0.f, dw - w));
+    float ny = ClampToRange(y - mouseDragOffsetY, 0.f, std::max(0.f, dh - h));
+    hasMouseCustomPos = true;
+    mouseCustomFracX = (nx + w * 0.5f) / dw;
+    mouseCustomFracY = (ny + h * 0.5f) / dh;
+    return true;
+}
+
+bool MousePanelHandleMouseUp(float x, float y) {
+    (void)x;
+    (void)y;
+    if (!isDraggingMouse && !isResizingMouse) {
+        return false;
+    }
+    isDraggingMouse = false;
+    isResizingMouse = false;
+    return true;
+}
+
+void MousePanelCancelDrag() {
+    isDraggingMouse = false;
+    isResizingMouse = false;
+}
+
+bool MousePanelIsMouseBusy() {
+    if (isDraggingMouse || isResizingMouse) {
+        return true;
+    }
+    float x, y;
+    return isMouseVisible && OverlayGetCursorPositionInWindow(&x, &y) && IsInsideMousePanel(x, y);
+}
+
 void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize, float scale, float opacity) {
     if (!isMouseVisible || displaySize.x <= 0.f || displaySize.y <= 0.f) {
+        mousePubWidth = 0.f;
+        mousePubHeight = 0.f;
         return;
     }
 
@@ -131,17 +246,32 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
 
     float padding = 10.f * scale;
     float gap = 8.f * scale;
-    float panelWidth = 176.f * scale;
-    float panelHeight = 196.f * scale;
+    float panelWidth = ClampToRange(mouseBaseSize * scale, 120.f * scale, displaySize.x);
+    float panelHeight = ClampToRange((mouseBaseSize + 24.f) * scale, 140.f * scale, displaySize.y);
 
-    // Place to the left of the anchor panel when there is room, otherwise to the right.
-    float left = anchorPosition.x - panelWidth - gap;
-    if (left < 0.f) {
-        left = anchorPosition.x + anchorSize.x + gap;
+    float left = 0.f;
+    float top = 0.f;
+    if (hasMouseCustomPos) {
+        left = ClampToRange(mouseCustomFracX * displaySize.x - panelWidth * 0.5f, 0.f, displaySize.x - panelWidth);
+        top = ClampToRange(mouseCustomFracY * displaySize.y - panelHeight * 0.5f, 0.f, displaySize.y - panelHeight);
+    } else {
+        left = anchorPosition.x - panelWidth - gap;
+        if (left < 0.f) {
+            left = anchorPosition.x + anchorSize.x + gap;
+        }
+        left = ClampToRange(left, 0.f, displaySize.x - panelWidth);
+        top = ClampToRange(anchorPosition.y + anchorSize.y - panelHeight, 0.f, displaySize.y - panelHeight);
     }
-    left = ClampToRange(left, 0.f, displaySize.x - panelWidth);
-    float top = ClampToRange(anchorPosition.y + anchorSize.y - panelHeight, 0.f, displaySize.y - panelHeight);
 
+    mousePubLeft = left;
+    mousePubTop = top;
+    mousePubWidth = panelWidth;
+    mousePubHeight = panelHeight;
+    mousePubScale = scale;
+    mousePubDispW = displaySize.x;
+    mousePubDispH = displaySize.y;
+
+    bool isHovered = MousePanelIsMouseBusy();
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
     ImVec2 panelStart = ImVec2(left, top);
     ImVec2 panelEnd = ImVec2(left + panelWidth, top + panelHeight);
@@ -149,7 +279,9 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
     drawList->AddRectFilled(panelStart, panelEnd,
                             ImGui::ColorConvertFloat4ToU32(ToBackgroundColor(overlayPanelBackgroundColor, opacity)),
                             8.f * scale);
-    drawList->AddRect(panelStart, panelEnd, overlayBorderColor.ToU32(), 8.f * scale, 0, 2.f * scale);
+    drawList->AddRect(panelStart, panelEnd,
+                      isHovered ? overlayActiveBorderColor.ToU32() : overlayBorderColor.ToU32(), 8.f * scale, 0,
+                      (isHovered ? 2.5f : 1.5f) * scale);
 
     float fontSize = ImGui::GetFontSize() * scale;
     ImU32 white = overlayTextColor.ToU32();
@@ -178,7 +310,6 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
     ImVec2 center = ImVec2((plotLeft + plotRight) * 0.5f, (plotTop + plotBottom) * 0.5f);
     float radius = plotSize * 0.5f;
 
-    // Reference crosshairs and 25% / 50% / 100% rings.
     drawList->AddCircle(center, radius, gridColor, 32, 1.f * scale);
     drawList->AddCircle(center, radius * 0.5f, gridColor, 24, 1.f * scale);
     drawList->AddLine(ImVec2(center.x - radius, center.y), ImVec2(center.x + radius, center.y), gridColor, 1.f * scale);
@@ -207,7 +338,11 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
     }
 
     AddMouseLabel(drawList, ImVec2(left + padding, plotBottom + 2.f * scale), fontSize * 0.75f, muted,
-                  "White = Aim   Orange = Spray");
+                  "White=Aim  Orange=Spray");
+
+    float g = 8.f * scale;
+    drawList->AddLine(ImVec2(panelEnd.x - g - 3.f * scale, panelEnd.y - 3.f * scale),
+                      ImVec2(panelEnd.x - 3.f * scale, panelEnd.y - g - 3.f * scale), muted, 1.5f * scale);
 }
 
 #endif

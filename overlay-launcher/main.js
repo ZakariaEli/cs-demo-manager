@@ -110,7 +110,7 @@ if (!app.requestSingleInstanceLock()) {
     flow = createFlow({
       userDataDir: app.getPath('userData'),
       bundledDir: app.isPackaged ? path.join(process.resourcesPath, 'bundled') : path.join(__dirname, 'bundled'),
-      defaultRepo: readDefaultRepo(),
+      defaultRepo: readDefaultRepo() || 'ZakariaEli/cs-demo-manager',
     });
     registerHandlers();
     createWindow();

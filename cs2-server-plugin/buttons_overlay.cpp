@@ -66,6 +66,10 @@ static void MovePanelTo(float x, float y) {
 }
 
 bool ButtonsOverlayHandleMouseDown(float x, float y) {
+    if (AccuracyPanelHandleMouseDown(x, y) || MousePanelHandleMouseDown(x, y)) {
+        return true;
+    }
+
     if (!isOverlayVisible || !IsInsidePanel(x, y)) {
         return false;
     }
@@ -78,6 +82,10 @@ bool ButtonsOverlayHandleMouseDown(float x, float y) {
 }
 
 bool ButtonsOverlayHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
+    if (AccuracyPanelHandleMouseMove(x, y, isLeftButtonHeld) || MousePanelHandleMouseMove(x, y, isLeftButtonHeld)) {
+        return true;
+    }
+
     if (!isDraggingPanel) {
         return false;
     }
@@ -94,8 +102,9 @@ bool ButtonsOverlayHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
 }
 
 bool ButtonsOverlayHandleMouseUp(float x, float y) {
-    (void)x;
-    (void)y;
+    if (AccuracyPanelHandleMouseUp(x, y) || MousePanelHandleMouseUp(x, y)) {
+        return true;
+    }
 
     if (!isDraggingPanel) {
         return false;
@@ -106,10 +115,10 @@ bool ButtonsOverlayHandleMouseUp(float x, float y) {
     return true;
 }
 
-void ButtonsOverlayCancelDrag() { isDraggingPanel = false; }
+void ButtonsOverlayCancelDrag() { isDraggingPanel = false; AccuracyPanelCancelDrag(); MousePanelCancelDrag(); }
 
 bool ButtonsOverlayIsMouseBusy() {
-    if (isDraggingPanel) {
+    if (isDraggingPanel || AccuracyPanelIsMouseBusy() || MousePanelIsMouseBusy()) {
         return true;
     }
 
