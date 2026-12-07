@@ -176,16 +176,17 @@ void ButtonsOverlayDrawFrame(float width, float height) {
         state.fractionY = panelFractionY;
         state.isHighlighted = IsPanelHighlighted();
         state.backgroundOpacity = GetOverlayBackgroundOpacity();
+        float baseScale = GetOverlayScale();
         state.scale = GetOverlayScale() * customButtonsScale;
         ButtonsPanelLayout layout = DrawButtonsPanel(state, displaySize);
         PublishPanelLayout(layout, displaySize);
         // The accuracy graph follows the keys panel, so dragging the keys panel moves both.
         if (IsAccuracyPanelVisible()) {
-            float accuracyScale = displaySize.y / 1080.f * state.scale;
+            float accuracyScale = displaySize.y / 1080.f * baseScale;
             DrawAccuracyPanel(layout.position, layout.size, displaySize, accuracyScale, state.backgroundOpacity);
         }
         if (IsMousePanelVisible()) {
-            float mouseScale = displaySize.y / 1080.f * state.scale;
+            float mouseScale = displaySize.y / 1080.f * baseScale;
             DrawMousePanel(layout.position, layout.size, displaySize, mouseScale, state.backgroundOpacity);
         }
     } else {
