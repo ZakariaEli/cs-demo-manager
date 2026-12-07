@@ -312,6 +312,38 @@ bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosi
     return true;
 }
 
+bool GetPlayerPawnEyeAngles(int controllerEntityIndex, uint64_t steamId, PawnEyeAngles* angles) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    int eyeAnglesOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
+    if (eyeAnglesOffset == -1) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL || pawn->m_pInstance == NULL) {
+        return false;
+    }
+
+    const float* eyeAngles = (const float*)((const uint8_t*)pawn->m_pInstance + eyeAnglesOffset);
+    if (!IsReadableMemory(eyeAngles, sizeof(float) * 3)) {
+        return false;
+    }
+
+    angles->pitch = eyeAngles[0];
+    angles->yaw = eyeAngles[1];
+
+    return true;
+}
+
 bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int* weaponEntityIndex, int* clip) {
     uint8_t* entitySystem = GetEntitySystem();
     if (entitySystem == NULL || !ResolveSchemaFields()) {

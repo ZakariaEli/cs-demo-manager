@@ -12,6 +12,7 @@
 #include "player_slots.h"
 #include "plugin.h"
 #include "ui/accuracy_panel.h"
+#include "ui/mouse_panel.h"
 #include "user_commands.h"
 
 static INetworkStringTableContainer* stringTables = NULL;
@@ -116,6 +117,7 @@ static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
     AccuracyPanelReset();
+    MousePanelReset();
 }
 
 static float GetHorizontalDistance(const PositionSample& sample, const PositionSample& otherSample) {
@@ -231,6 +233,14 @@ void UpdateButtonsOverlayTarget(int tick) {
     UpdateTarget();
     UpdateSpeed(tick);
     UpdateAccuracyPanel(tick);
+    if (IsMousePanelVisible() && overlayControllerEntityIndex != 0 && overlayPlayerSlot >= 0) {
+        PawnEyeAngles angles;
+        if (GetPlayerPawnEyeAngles(overlayControllerEntityIndex, overlaySteamId, &angles)) {
+            MousePanelAddSample(tick, angles.pitch, angles.yaw, GetPlayerButtons(overlayPlayerSlot));
+        } else {
+            MousePanelReset();
+        }
+    }
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {

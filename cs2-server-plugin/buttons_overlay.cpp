@@ -13,6 +13,7 @@
 #include "imgui.h"
 #include "overlay.h"
 #include "ui/accuracy_panel.h"
+#include "ui/mouse_panel.h"
 #include "ui/buttons_panel.h"
 
 static std::atomic<bool> isOverlayVisible{false};
@@ -149,6 +150,10 @@ void ButtonsOverlayDrawFrame(float width, float height) {
         if (IsAccuracyPanelVisible()) {
             float accuracyScale = displaySize.y / 1080.f * state.scale;
             DrawAccuracyPanel(layout.position, layout.size, displaySize, accuracyScale, state.backgroundOpacity);
+        }
+        if (IsMousePanelVisible()) {
+            float mouseScale = displaySize.y / 1080.f * state.scale;
+            DrawMousePanel(layout.position, layout.size, displaySize, mouseScale, state.backgroundOpacity);
         }
     } else {
         // Publish an empty rect so a hidden panel stops swallowing the mouse.

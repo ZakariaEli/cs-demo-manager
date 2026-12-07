@@ -69,6 +69,9 @@
     <ClInclude Include="ui\buttons_panel.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
+    <ClInclude Include="ui\mouse_panel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="ui\accuracy_panel.h">
       <Filter>Header Files\ui</Filter>
     </ClInclude>
@@ -232,6 +235,12 @@
     </ClCompile>
     <ClCompile Include="ui\buttons_panel.cpp">
       <Filter>Source Files\ui</Filter>
+    </ClCompile>
+    <ClCompile Include="ui\mouse_panel.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="cvars\csdm_mouse_graph.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ui\accuracy_panel.cpp">
       <Filter>Source Files\ui</Filter>

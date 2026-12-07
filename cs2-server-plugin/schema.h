@@ -21,7 +21,8 @@
     X(SCENE_NODE_ABS_ORIGIN, "CGameSceneNode", "m_vecAbsOrigin", true)                          \
     X(PAWN_WEAPON_SERVICES, "CBasePlayerPawn", "m_pWeaponServices", true)                       \
     X(WEAPON_SERVICES_ACTIVE_WEAPON, "CPlayer_WeaponServices", "m_hActiveWeapon", true)         \
-    X(WEAPON_CLIP1, "CBasePlayerWeapon", "m_iClip1", true)
+    X(WEAPON_CLIP1, "CBasePlayerWeapon", "m_iClip1", true)                                    \
+    X(PAWN_EYE_ANGLES, "CCSPlayerPawnBase", "m_angEyeAngles", true)
 
 enum SchemaFieldId {
 #define SCHEMA_FIELD_ID(id, className, fieldName, isOptional) FIELD_##id,
