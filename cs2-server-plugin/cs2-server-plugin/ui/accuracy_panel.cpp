@@ -394,9 +394,9 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
         return;
     }
 
-    std::vector<Sample> sampleCopy;
-    std::vector<Shot> shotCopy;
-    std::vector<DamageTakenEvent> dmgCopy;
+    static thread_local std::vector<Sample> sampleCopy;
+    static thread_local std::vector<Shot> shotCopy;
+    static thread_local std::vector<DamageTakenEvent> dmgCopy;
     {
         std::lock_guard<std::mutex> lock(dataMutex);
         sampleCopy.assign(samples.begin(), samples.end());
@@ -508,8 +508,7 @@ void DrawAccuracyPanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displayS
     drawList->AddLine(ImVec2(graphLeft, graphBottom), ImVec2(graphRight, graphBottom),
                       WithAlpha(overlayIdleBorderColor.ToU32(), 0.7f), 1.f * scale);
     float limitY = toY(limit);
-    DrawDashedHorizontalLine(drawList, graphLeft, graphRight, limitY, WithAlpha(muted, 0.75f), 5.f * scale,
-                             1.5f * scale);
+    drawList->AddLine(ImVec2(graphLeft, limitY), ImVec2(graphRight, limitY), WithAlpha(muted, 0.55f), 1.5f * scale);
     snprintf(text, sizeof(text), "limit %d", (int)(limit + 0.5f));
     AddLabel(drawList, ImVec2(graphLeft + 2.f * scale, limitY - fontSize * 1.05f), fontSize * 0.82f, muted, text);
 

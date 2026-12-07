@@ -6,7 +6,7 @@
 
 #include "player_slots.h"
 
-constexpr float playbackSpeeds[] = {0.25f, 0.5f, 1.f, 2.f, 4.f, 8.f};
+constexpr float playbackSpeeds[] = {0.05f, 0.1f, 0.25f, 0.5f, 1.f, 2.f, 4.f, 8.f};
 constexpr int playbackSpeedCount = sizeof(playbackSpeeds) / sizeof(playbackSpeeds[0]);
 
 constexpr int playbackTickrate = 64;

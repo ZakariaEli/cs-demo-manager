@@ -1,6 +1,7 @@
 #include "playback_match_timeline.h"
 
 #include <cfloat>
+#include <cmath>
 #include <cstdio>
 
 #include "imgui.h"
@@ -63,14 +64,16 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
                                     WithAlpha(GetTeamColor(round.winnerTeam), roundWinnerStripAlpha));
         }
 
-        char roundText[12];
-        snprintf(roundText, sizeof(roundText), "R%d", i + 1);
-        ImVec2 textSize = font->CalcTextSizeA(roundFontSize, FLT_MAX, 0.f, roundText);
-        if (endX - startX > textSize.x + 6.f * scale) {
+        if (endX - startX > 18.f * scale) {
+            char roundText[12];
+            snprintf(roundText, sizeof(roundText), "R%d", i + 1);
+            ImVec2 textSize = font->CalcTextSizeA(roundFontSize, FLT_MAX, 0.f, roundText);
+            if (endX - startX > textSize.x + 6.f * scale) {
             drawList->AddText(font, roundFontSize,
                               ImVec2(startX + (endX - startX - textSize.x) * 0.5f,
                                      roundsTop + (winnerStripTop - roundsTop - textSize.y) * 0.5f),
                               overlayMutedTextColor.ToU32(), roundText);
+            }
         }
     }
 
@@ -102,18 +105,39 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
     float killIconHalfSize = 4.5f * scale;
     float killIconThickness = 2.f * scale;
     float killIconCenterY = killsTop + killsRowHeight * 0.5f;
+    float trackCenterY = trackTop + trackHeight * 0.5f;
+    const TimelineKill* hoveredKill = NULL;
+    float bestKillDist = 7.f * scale;
+    ImVec2 mousePos = ImGui::GetIO().MousePos;
+
     for (const TimelineKill& kill : timeline.kills) {
-        if (!IsKillOfPlayer(kill, state.spectatedSteamId)) {
-            continue;
+        float x = left + width * ClampToRange((float)kill.tick / totalTicks, 0.f, 1.f);
+        bool isMine = IsKillOfPlayer(kill, state.spectatedSteamId);
+        ImVec2 targetPos = isMine ? ImVec2(x, killIconCenterY) : ImVec2(x, trackCenterY);
+
+        if (isMine) {
+            if (kill.victimSteamId == state.spectatedSteamId) {
+                DrawDeathIcon(drawList, targetPos, killIconHalfSize, killIconThickness, IM_COL32(244, 63, 94, 255));
+            } else {
+                DrawKillIcon(drawList, targetPos, killIconHalfSize, killIconThickness, IM_COL32(74, 222, 128, 255));
+            }
+        } else {
+            drawList->AddCircleFilled(targetPos, 2.2f * scale, IM_COL32(230, 230, 230, 125));
         }
 
-        float x = left + width * ClampToRange((float)kill.tick / totalTicks, 0.f, 1.f);
-        ImVec2 iconCenter = ImVec2(x, killIconCenterY);
-        if (kill.victimSteamId == state.spectatedSteamId) {
-            DrawDeathIcon(drawList, iconCenter, killIconHalfSize, killIconThickness, IM_COL32(244, 63, 94, 255));
-        } else {
-            DrawKillIcon(drawList, iconCenter, killIconHalfSize, killIconThickness, IM_COL32(74, 222, 128, 255));
+        if (isHovered) {
+            float dx = fabsf(mousePos.x - targetPos.x);
+            float dy = fabsf(mousePos.y - targetPos.y);
+            if (dx < bestKillDist && dy < 10.f * scale) {
+                bestKillDist = dx;
+                hoveredKill = &kill;
+            }
         }
+    }
+
+    if (isHovered && hoveredKill != NULL && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        isSeeking = false;
+        AddKillSeekAction(actions, *hoveredKill);
     }
 
     float fraction = isSeeking ? seekFraction : ClampToRange((float)state.tick / totalTicks, 0.f, 1.f);

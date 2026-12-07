@@ -238,7 +238,7 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
         return;
     }
 
-    std::vector<MouseDeltaSample> samplesCopy;
+    static thread_local std::vector<MouseDeltaSample> samplesCopy;
     {
         std::lock_guard<std::mutex> lock(mouseDataMutex);
         samplesCopy.assign(deltaSamples.begin(), deltaSamples.end());

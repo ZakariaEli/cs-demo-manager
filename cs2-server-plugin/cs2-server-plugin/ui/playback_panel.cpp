@@ -33,6 +33,10 @@ static bool lastIsPlaying = false;
 static bool lastIsMatchTimelineVisible = true;
 static bool lastIsRoundTimelineVisible = true;
 static float lastScale = overlayDefaultScale;
+static float customUiScale = 1.0f;
+static bool isResizingUi = false;
+static float resizeUiStartX = 0.f;
+static float resizeUiStartScale = 1.0f;
 // Where to move the panel's bottom center, as fractions of the display size, while repositionFramesLeft > 0.
 static ImVec2 repositionFraction;
 static int repositionFramesLeft = 0;
@@ -88,7 +92,7 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
     // Keep the same proportions whatever the resolution is, 1080p being the reference, times the factor the user set.
     // Everything is also drawn larger than ImGui's defaults: its 13px font is hard to read over the game.
     float displayScale = displaySize.y / 1080.f * state.scale;
-    float scale = displayScale * playbackPanelSizeScale;
+    float scale = displayScale * playbackPanelSizeScale * customUiScale;
     ImGuiStyle& style = ImGui::GetStyle();
     ImGui::PushFont(NULL, style.FontSizeBase * scale);
     float fontSize = ImGui::GetFontSize();
@@ -109,9 +113,10 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
 
     // Only the backgrounds are see-through, the controls on them stay readable.
     float backgroundOpacity = GetShownBackgroundOpacity(state);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ToBackgroundColor(overlayPanelBackgroundColor, backgroundOpacity));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ToBackgroundColor(overlayPanelBackgroundColor, backgroundOpacity * 0.45f));
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ToBackgroundColor(overlayMenuBackgroundColor, backgroundOpacity));
-    ImGui::PushStyleColor(ImGuiCol_Border, overlayBorderColor.ToVec4());
+    ImVec4 borderCol = overlayBorderColor.ToVec4(); borderCol.w *= 0.40f;
+    ImGui::PushStyleColor(ImGuiCol_Border, borderCol);
     ImGui::PushStyleColor(ImGuiCol_Button, overlayIdleColor.ToVec4());
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, overlayHoveredColor.ToVec4());
     ImGui::PushStyleColor(ImGuiCol_ButtonActive, overlayPressedColor.ToVec4());
@@ -361,6 +366,29 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
             DrawVoiceMenu(state, actions, voiceAnchor, panelPosition, panelSize, displaySize, scale);
             DrawSettingsMenu(state, actions, settingsAnchor, panelPosition, panelSize, displaySize, scale);
         }
+        // Bottom-right corner resize grip for csdm_ui.
+        ImVec2 winMin = ImGui::GetWindowPos();
+        ImVec2 winMax = ImVec2(winMin.x + ImGui::GetWindowSize().x, winMin.y + ImGui::GetWindowSize().y);
+        float grip = 16.f * scale;
+        ImVec2 mouse = io.MousePos;
+        bool overGrip = mouse.x >= winMax.x - grip && mouse.x <= winMax.x && mouse.y >= winMax.y - grip && mouse.y <= winMax.y;
+        if (overGrip && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            isResizingUi = true;
+            resizeUiStartX = mouse.x;
+            resizeUiStartScale = customUiScale;
+        }
+        if (isResizingUi) {
+            if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                customUiScale = ClampToRange(resizeUiStartScale + (mouse.x - resizeUiStartX) / 400.f, 0.65f, 1.8f);
+            } else {
+                isResizingUi = false;
+            }
+        }
+        ImDrawList* wdl = ImGui::GetWindowDrawList();
+        ImU32 gripCol = (overGrip || isResizingUi) ? overlayTextColor.ToU32() : overlayMutedTextColor.ToU32();
+        float g = 9.f * scale;
+        wdl->AddLine(ImVec2(winMax.x - g - 3.f * scale, winMax.y - 3.f * scale),
+                     ImVec2(winMax.x - 3.f * scale, winMax.y - g - 3.f * scale), gripCol, 1.5f * scale);
     }
     ImGui::End();
 
