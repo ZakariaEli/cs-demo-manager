@@ -37,6 +37,7 @@ static bool lastIsRoundTimelineVisible = true;
 static float lastScale = overlayDefaultScale;
 static float customUiScale = 1.0f;
 static bool isResizingUi = false;
+static bool isUiCollapsed = false;
 static float resizeUiStartX = 0.f;
 static float resizeUiStartScale = 1.0f;
 static int selectedWeaponIndex = 0;
@@ -229,6 +230,17 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
             hasRequestedPlacement = false;
         }
 
+        if (isUiCollapsed) {
+            if (ImGui::Button("Show UI", ImVec2(0.f, controlHeight))) {
+                isUiCollapsed = false;
+            }
+            ImGui::End();
+            ImGui::PopStyleColor(styleColorCount);
+            ImGui::PopStyleVar(styleVarCount);
+            ImGui::PopFont();
+            return actions;
+        }
+
         if (!state.isPlaying) {
             if (ImGui::Button("##play", ImVec2(controlHeight, controlHeight))) {
                 AddAction(actions, MakeAction(PLAYBACK_ACTION_PLAY_LAST_DEMO));
@@ -333,10 +345,10 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
 
                 ImGui::SameLine(0.f, 4.f * scale);
                 if (ImGui::Button("Hide", ImVec2(0.f, controlHeight))) {
-                    AddAction(actions, MakeAction(PLAYBACK_ACTION_TOGGLE_PLAYBACK_UI));
+                    isUiCollapsed = true;
                 }
                 if (ImGui::IsItemHovered()) {
-                    SetPanelTooltip(state, "Hide csdm_ui (type csdm_ui in console to show again)");
+                    SetPanelTooltip(state, "Collapse csdm_ui to a small Show UI button");
                 }
             }
 
