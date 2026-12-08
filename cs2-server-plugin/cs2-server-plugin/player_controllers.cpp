@@ -652,9 +652,6 @@ bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerT
     out->pitch = 0.f;
     out->yaw = 0.f;
     int angleOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
-    if (angleOffset == -1) {
-        angleOffset = GetSchemaOffset(FIELD_PAWN_V_ANGLE);
-    }
     if (angleOffset != -1) {
         const float* ang = (const float*)((const uint8_t*)pawn->m_pInstance + angleOffset);
         if (IsReadableMemory(ang, sizeof(float) * 3)) {
@@ -663,7 +660,17 @@ bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerT
             out->hasAngles = true;
         }
     }
-
+	if (!out->hasAngles || (out->pitch == 0.f && out->yaw == 0.f)) {
+        int rotOffset = GetSchemaOffset(FIELD_PAWN_V_ANGLE);
+        if (rotOffset != -1) {
+            const float* ang = (const float*)(sceneNode + rotOffset);
+            if (IsReadableMemory(ang, sizeof(float) * 3)) {
+                out->pitch = ang[0];
+                out->yaw = ang[1];
+                out->hasAngles = true;
+            }
+        }
+    }
     out->hasClip = false;
     out->autoAccuracyLimit = 0.f;
     out->weaponEntityIndex = 0;
