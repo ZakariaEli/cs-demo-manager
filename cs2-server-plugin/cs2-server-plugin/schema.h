@@ -22,8 +22,8 @@
     X(PAWN_WEAPON_SERVICES, "CBasePlayerPawn", "m_pWeaponServices", true)                       \
     X(WEAPON_SERVICES_ACTIVE_WEAPON, "CPlayer_WeaponServices", "m_hActiveWeapon", true)         \
     X(WEAPON_CLIP1, "CBasePlayerWeapon", "m_iClip1", true)                                    \
-    X(PAWN_EYE_ANGLES, "C_CSPlayerPawnBase", "m_angEyeAngles", true)                          \
-    X(PAWN_V_ANGLE, "C_BasePlayerPawn", "v_angle", true)                                      \
+    X(PAWN_EYE_ANGLES, "C_CSPlayerPawn", "m_angEyeAngles", true)                          \
+    X(PAWN_V_ANGLE, "CGameSceneNode", "m_angAbsRotation", true)                                      \
     X(PAWN_HEALTH, "CBaseEntity", "m_iHealth", true)                                          \
     X(PAWN_SHOTS_FIRED, "C_CSPlayerPawn", "m_iShotsFired", true)                             \
     X(CONTROLLER_ACTION_TRACKING, "CCSPlayerController", "m_pActionTrackingServices", true)   \
