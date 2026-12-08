@@ -11,6 +11,9 @@
     "test": "node --test test/*.test.js",
     "dist": "electron-builder --win nsis --publish never"
   },
+  "dependencies": {
+    "@laihoe/demoparser2": "^0.42.3"
+  },
   "devDependencies": {
     "electron": "45.3.0",
     "electron-builder": "26.18.0"

@@ -6,6 +6,7 @@ const gameVersion = require('./gameversion');
 const pluginFiles = require('./plugin');
 const updater = require('./updater');
 const launch = require('./launch');
+const timeline = require('./timeline');
 const health = require('./health');
 const { evaluateCompat } = require('./manifest');
 const { LauncherError } = require('./errors');
@@ -158,6 +159,8 @@ function createFlow({ userDataDir, bundledDir, defaultRepo = '', deps = {} }) {
     fs.rmSync(paths.log, { force: true });
 
     const launchDemoPath = launch.stageDemoIfNeeded(demoPath, cs2.dir);
+    const resolvedDemoFile = launchDemoPath === demoPath ? demoPath : path.join(cs2.dir, 'game', 'csgo', launchDemoPath);
+    if (withOverlay) timeline.generateTimelineJson(demoPath, `${resolvedDemoFile}.timeline.json`);
     const args = launch.buildLaunchArgs({ demoPath: launchDemoPath, displayMode: config.displayMode, width: config.width, height: config.height });
     await d.spawnGame(paths.exe, args);
 

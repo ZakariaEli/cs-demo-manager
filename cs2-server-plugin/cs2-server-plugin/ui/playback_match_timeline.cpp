@@ -102,12 +102,12 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
                                 ImVec2(x + bombPlantHalfWidth, winnerStripTop), bombDefuseColor);
     }
 
-    float killIconHalfSize = 5.8f * scale;
+    float killIconHalfSize = 7.2f * scale;
     float killIconThickness = 2.f * scale;
     float killIconCenterY = killsTop + killsRowHeight * 0.5f;
     float trackCenterY = trackTop + trackHeight * 0.5f;
     const TimelineKill* hoveredKill = NULL;
-    float bestKillDist = 7.f * scale;
+    float bestKillDist = 10.f * scale;
     ImVec2 mousePos = ImGui::GetIO().MousePos;
 
     for (const TimelineKill& kill : timeline.kills) {
@@ -122,7 +122,7 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
                 DrawKillIcon(drawList, targetPos, killIconHalfSize, killIconThickness, IM_COL32(74, 222, 128, 255));
             }
         } else if (!state.isRoundTimelineSpectatedOnly) {
-            drawList->AddCircleFilled(targetPos, 2.2f * scale, IM_COL32(230, 230, 230, 125));
+            drawList->AddCircleFilled(targetPos, 3.0f * scale, IM_COL32(230, 230, 230, 150));
         } else {
             continue;
         }
