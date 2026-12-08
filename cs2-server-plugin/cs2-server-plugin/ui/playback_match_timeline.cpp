@@ -15,12 +15,12 @@ static float seekFraction = 0.f;
 
 void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& timeline, PlaybackPanelActions& actions,
                        float width, float scale) {
-    float killsRowHeight = 14.f * scale;
-    float roundsRowHeight = 16.f * scale;
+    float killsRowHeight = 10.f * scale;
+    float roundsRowHeight = 19.f * scale;
     float winnerStripHeight = 3.f * scale;
-    float trackHeight = 6.f * scale;
-    float rowSpacing = 4.f * scale;
-    float stripHeight = killsRowHeight + rowSpacing + trackHeight + rowSpacing + roundsRowHeight;
+    float trackHeight = 8.f * scale;
+    float rowSpacing = 3.f * scale;
+    float stripHeight = killsRowHeight + rowSpacing + roundsRowHeight + rowSpacing + trackHeight;
     ImVec2 stripPosition = ImGui::GetCursorScreenPos();
     ImGui::InvisibleButton("##timeline", ImVec2(width, stripHeight));
 
@@ -39,9 +39,9 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
     float left = stripPosition.x;
     float right = stripPosition.x + width;
     float killsTop = stripPosition.y;
-    float trackTop = killsTop + killsRowHeight + rowSpacing;
+    float roundsTop = killsTop + killsRowHeight + rowSpacing;
+    float trackTop = roundsTop + roundsRowHeight + rowSpacing;
     float stripBottom = trackTop + trackHeight;
-    float roundsTop = stripBottom + rowSpacing;
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     ImFont* font = ImGui::GetFont();
     float roundFontSize = ImGui::GetFontSize() * 0.8f;
@@ -54,7 +54,15 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
         float endX = i + 1 < roundCount
                          ? left + width * ClampToRange((float)timeline.rounds[i + 1].startTick / totalTicks, 0.f, 1.f)
                          : right;
-        drawList->AddLine(ImVec2(startX, trackTop - 3.f * scale), ImVec2(startX, stripBottom + 4.f * scale), roundMarkColor, 1.2f * scale);
+        // Every other band is shaded, over the whole height of the strip so the kills and the track read against it.
+        drawList->AddRectFilled(ImVec2(startX, killsTop), ImVec2(endX, stripBottom),
+                                i % 2 == 0 ? roundBandColor : roundBandAlternateColor);
+        drawList->AddLine(ImVec2(startX, killsTop), ImVec2(startX, stripBottom), roundMarkColor, 1.f * scale);
+
+        if (round.winnerTeam != 0) {
+            drawList->AddRectFilled(ImVec2(startX, winnerStripTop), ImVec2(endX, roundsTop + roundsRowHeight),
+                                    WithAlpha(GetTeamColor(round.winnerTeam), roundWinnerStripAlpha));
+        }
 
         if (endX - startX > 18.f * scale) {
             char roundText[12];
@@ -62,7 +70,8 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
             ImVec2 textSize = font->CalcTextSizeA(roundFontSize, FLT_MAX, 0.f, roundText);
             if (endX - startX > textSize.x + 6.f * scale) {
             drawList->AddText(font, roundFontSize,
-                              ImVec2(startX + 2.f * scale, roundsTop),
+                              ImVec2(startX + (endX - startX - textSize.x) * 0.5f,
+                                     roundsTop + (winnerStripTop - roundsTop - textSize.y) * 0.5f),
                               overlayMutedTextColor.ToU32(), roundText);
             }
         }
@@ -93,7 +102,7 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
                                 ImVec2(x + bombPlantHalfWidth, winnerStripTop), bombDefuseColor);
     }
 
-    float killIconHalfSize = 4.5f * scale;
+    float killIconHalfSize = 5.8f * scale;
     float killIconThickness = 2.f * scale;
     float killIconCenterY = killsTop + killsRowHeight * 0.5f;
     float trackCenterY = trackTop + trackHeight * 0.5f;
@@ -138,7 +147,7 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
     float rounding = trackHeight * 0.5f;
     drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(right, stripBottom), overlayIdleColor.ToU32(), rounding);
     drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(playedX, stripBottom), overlayTerroristColor.ToU32(), rounding);
-    drawList->AddLine(ImVec2(playedX, killsTop), ImVec2(playedX, stripBottom + 2.f * scale), overlayTextColor.ToU32(), 2.f * scale);
+    drawList->AddLine(ImVec2(playedX, killsTop), ImVec2(playedX, stripBottom), overlayTerroristColor.ToU32(), 2.f * scale);
     drawList->AddCircleFilled(ImVec2(playedX, trackTop + trackHeight * 0.5f),
                               (isHovered || isActive ? 7.f : 5.5f) * scale, overlayTextColor.ToU32());
 

@@ -27,15 +27,34 @@ void DrawStopIcon(ImDrawList* drawList, ImVec2 position, ImVec2 size) {
 }
 
 void DrawKillIcon(ImDrawList* drawList, ImVec2 center, float halfSize, float thickness, ImU32 color) {
-    drawList->AddCircle(center, halfSize - thickness * 0.5f, color, 16, thickness);
-    drawList->AddCircleFilled(center, thickness * 0.8f, color, 8);
+    // Tactical crosshair icon: outer ring + 4 ticks + center dot
+    float r = halfSize * 0.72f;
+    float tickOut = halfSize * 1.1f;
+    float tickIn = halfSize * 0.45f;
+    drawList->AddCircle(center, r, color, 16, thickness * 0.9f);
+    drawList->AddLine(ImVec2(center.x - tickOut, center.y), ImVec2(center.x - tickIn, center.y), color, thickness);
+    drawList->AddLine(ImVec2(center.x + tickIn, center.y), ImVec2(center.x + tickOut, center.y), color, thickness);
+    drawList->AddLine(ImVec2(center.x, center.y - tickOut), ImVec2(center.x, center.y - tickIn), color, thickness);
+    drawList->AddLine(ImVec2(center.x, center.y + tickIn), ImVec2(center.x, center.y + tickOut), color, thickness);
+    drawList->AddCircleFilled(center, thickness * 0.75f, color, 8);
 }
 
 void DrawDeathIcon(ImDrawList* drawList, ImVec2 center, float halfSize, float thickness, ImU32 color) {
-    drawList->AddLine(ImVec2(center.x - halfSize, center.y - halfSize),
-                      ImVec2(center.x + halfSize, center.y + halfSize), color, thickness);
-    drawList->AddLine(ImVec2(center.x + halfSize, center.y - halfSize),
-                      ImVec2(center.x - halfSize, center.y + halfSize), color, thickness);
+    // Skull icon: cranium + jaw + dark eye sockets
+    (void)thickness;
+    float headR = halfSize * 0.72f;
+    ImVec2 headCenter(center.x, center.y - halfSize * 0.15f);
+    drawList->AddCircleFilled(headCenter, headR, color, 16);
+    float jawW = halfSize * 0.44f;
+    float jawTop = headCenter.y + headR * 0.45f;
+    float jawBot = center.y + halfSize * 0.85f;
+    drawList->AddRectFilled(ImVec2(center.x - jawW, jawTop), ImVec2(center.x + jawW, jawBot), color, halfSize * 0.15f);
+    ImU32 eyeCol = IM_COL32(14, 17, 22, 255);
+    float eyeR = halfSize * 0.22f;
+    float eyeOffX = halfSize * 0.28f;
+    float eyeY = headCenter.y + halfSize * 0.05f;
+    drawList->AddCircleFilled(ImVec2(center.x - eyeOffX, eyeY), eyeR, eyeCol, 10);
+    drawList->AddCircleFilled(ImVec2(center.x + eyeOffX, eyeY), eyeR, eyeCol, 10);
 }
 
 void DrawCameraIcon(ImDrawList* drawList, ImVec2 position, ImVec2 size) {
