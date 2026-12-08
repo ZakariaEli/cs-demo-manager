@@ -308,7 +308,6 @@ static void UpdateLiveTimelineFallback(int tick) {
     if (!hasAliveBaseline || (newlyAliveCount >= 4 && tick - lastLiveRoundTick > 640)) {
         lastLiveRoundTick = tick;
         TimelineRound r = {};
-        r.number = (int)playbackTimeline.rounds.size() + 1;
         r.startTick = tick;
         r.endTick = tick;
         playbackTimeline.rounds.push_back(r);
