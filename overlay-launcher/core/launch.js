@@ -93,25 +93,47 @@ function killProcess(imageName) {
   });
 }
 
+function openViaSteamUrl(args) {
+  const { shell } = (() => {
+    try {
+      return require('electron');
+    } catch {
+      return {};
+    }
+  })();
+  const encoded = args.map((a) => encodeURIComponent(a.includes(' ') ? `"${a}"` : a)).join('%20');
+  const url = `steam://run/730//${encoded}`;
+  if (shell && typeof shell.openExternal === 'function') {
+    return shell.openExternal(url);
+  }
+  return Promise.reject(new LauncherError('GAME_START_FAILED', 'Could not start CS2 (EPERM). Try running Overlay Launcher as Administrator.'));
+}
+
 function spawnGame(exePath, args) {
   return new Promise((resolve, reject) => {
-    const child = spawn(exePath, args, { detached: true, stdio: 'ignore', cwd: path.dirname(exePath) });
-    child.once('error', (error) => {
-      if (error.code === 'EPERM' || error.code === 'EACCES') {
-        const quotedArgs = args.map((a) => (a.includes(' ') ? `"${a}"` : a)).join(' ');
-        const cmd = spawn('cmd.exe', ['/c', 'start', '""', `"${exePath}"`, quotedArgs], {
-          detached: true,
-          stdio: 'ignore',
-          shell: true,
-          windowsHide: true,
-        });
-        cmd.once('error', () =>
+    const handlePermFallback = () => {
+      openViaSteamUrl(args)
+        .then(() => resolve(0))
+        .catch(() =>
           reject(new LauncherError('GAME_START_FAILED', 'Could not start CS2 (EPERM). Try running Overlay Launcher as Administrator.')),
         );
-        cmd.once('spawn', () => {
-          cmd.unref();
-          resolve(cmd.pid);
-        });
+    };
+
+    let child;
+    try {
+      child = spawn(exePath, args, { detached: true, stdio: 'ignore', cwd: path.dirname(exePath) });
+    } catch (error) {
+      if (error && (error.code === 'EPERM' || error.code === 'EACCES')) {
+        handlePermFallback();
+        return;
+      }
+      reject(new LauncherError('GAME_START_FAILED', `Could not start CS2: ${error ? error.message : 'unknown error'}`));
+      return;
+    }
+
+    child.once('error', (error) => {
+      if (error && (error.code === 'EPERM' || error.code === 'EACCES')) {
+        handlePermFallback();
         return;
       }
       reject(new LauncherError('GAME_START_FAILED', `Could not start CS2: ${error.message}`));
