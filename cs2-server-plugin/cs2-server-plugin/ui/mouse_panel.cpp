@@ -25,6 +25,7 @@ struct MouseDeltaSample {
 };
 
 std::mutex mouseDataMutex;
+std::deque<MouseDeltaSample> rawDeltas;
 std::deque<MouseDeltaSample> deltaSamples;
 bool hasLastAngles = false;
 int lastSampleTick = 0;
@@ -32,7 +33,7 @@ float lastPitch = 0.f;
 float lastYaw = 0.f;
 
 std::atomic<bool> isMouseVisible{false};
-std::atomic<float> mouseRangeDegrees{4.0f};
+std::atomic<float> mouseRangeDegrees{1.5f};
 
 float NormalizeAngleDelta(float delta) {
     while (delta > 180.f) {
@@ -45,6 +46,7 @@ float NormalizeAngleDelta(float delta) {
 }
 
 void ClearMouseLocked() {
+    rawDeltas.clear();
     deltaSamples.clear();
     hasLastAngles = false;
     lastSampleTick = 0;
@@ -84,7 +86,18 @@ void MousePanelAddSample(int tick, float pitch, float yaw, uint64_t buttons) {
             float dPitch = pitch - lastPitch;
             bool isFiring = (buttons & BUTTON_ATTACK) != 0;
 
-            deltaSamples.push_back({tick, dYaw, dPitch, isFiring});
+            rawDeltas.push_back({tick, dYaw, dPitch, isFiring});
+            while (rawDeltas.size() > 3) {
+                rawDeltas.pop_front();
+            }
+            // 3-tick rolling average to remove 64-tick network quantization jitter.
+            float sumYaw = 0.f, sumPitch = 0.f;
+            for (const MouseDeltaSample& r : rawDeltas) {
+                sumYaw += r.deltaYaw;
+                sumPitch += r.deltaPitch;
+            }
+            float n = (float)rawDeltas.size();
+            deltaSamples.push_back({tick, sumYaw / n, sumPitch / n, isFiring});
             while (!deltaSamples.empty() && tick - deltaSamples.front().tick > HISTORY_TICKS) {
                 deltaSamples.pop_front();
             }

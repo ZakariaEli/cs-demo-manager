@@ -1,6 +1,7 @@
 #include "buttons_overlay_target.h"
 
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <string>
 
@@ -8,6 +9,7 @@
 #include "log.h"
 #include "networkbasetypes.pb.h"
 #include "networkstringtabledefs.h"
+#include "playback_overlay_state.h"
 #include "player_controllers.h"
 #include "player_slots.h"
 #include "plugin.h"
@@ -112,7 +114,9 @@ static void SetOverlaySpeed(float speed) {
     overlaySpeed = speed;
     SetButtonsOverlaySpeed(speed);
 }
+
 static int lastOverlayTelemetryTick = -1;
+
 static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
@@ -237,6 +241,83 @@ static void UpdateOverlayTelemetry(int tick) {
     }
 }
 
+
+static bool wasAliveBySlot[maxPlayerSlots + 1] = {};
+static bool hasAliveBaseline = false;
+static int lastLiveTimelineTick = -1;
+static int lastLiveRoundTick = -1000;
+
+static void UpdateLiveTimelineFallback(int tick) {
+    if (tick - lastLiveTimelineTick < 8 && tick >= lastLiveTimelineTick) {
+        return;
+    }
+    if (tick < lastLiveTimelineTick) {
+        hasAliveBaseline = false;
+    }
+    lastLiveTimelineTick = tick;
+
+    PlayerController controllers[maxPlayerSlots];
+    int count = ListPlayerControllers(controllers, maxPlayerSlots);
+    if (count <= 0) {
+        return;
+    }
+
+    std::lock_guard<std::mutex> lock(timelineMutex);
+    // Only auto-populate if no pre-analyzed timeline file was loaded.
+    static bool isUsingLiveTimeline = false;
+    if (!isUsingLiveTimeline && (!playbackTimeline.rounds.empty() || !playbackTimeline.kills.empty())) {
+        return;
+    }
+    isUsingLiveTimeline = true;
+
+    int aliveCount = 0;
+    int newlyAliveCount = 0;
+    for (int i = 0; i < count; i++) {
+        const PlayerController& c = controllers[i];
+        if (c.isHltv || c.team < 2 || c.entityIndex < 1 || c.entityIndex > maxPlayerSlots) {
+            continue;
+        }
+        if (c.isAlive) {
+            aliveCount++;
+        }
+        if (hasAliveBaseline) {
+            bool wasAlive = wasAliveBySlot[c.entityIndex];
+            if (wasAlive && !c.isAlive) {
+                bool dup = false;
+                for (auto it = playbackTimeline.kills.rbegin(); it != playbackTimeline.kills.rend(); ++it) {
+                    if (it->victimSteamId == c.steamId && (tick - it->tick) < 64) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) {
+                    TimelineKill k = {};
+                    k.tick = tick;
+                    k.victimSteamId = c.steamId;
+                    k.victimTeam = c.team;
+                    snprintf(k.victimName, sizeof(k.victimName), "%s", c.name);
+                    playbackTimeline.kills.push_back(k);
+                }
+            } else if (!wasAlive && c.isAlive) {
+                newlyAliveCount++;
+            }
+        }
+        wasAliveBySlot[c.entityIndex] = c.isAlive;
+    }
+
+    if (!hasAliveBaseline || (newlyAliveCount >= 4 && tick - lastLiveRoundTick > 640)) {
+        lastLiveRoundTick = tick;
+        TimelineRound r = {};
+        r.number = (int)playbackTimeline.rounds.size() + 1;
+        r.startTick = tick;
+        r.endTick = tick;
+        playbackTimeline.rounds.push_back(r);
+    } else if (!playbackTimeline.rounds.empty()) {
+        playbackTimeline.rounds.back().endTick = tick;
+    }
+    hasAliveBaseline = true;
+}
+
 void UpdateButtonsOverlayTarget(int tick) {
     if (!IsButtonsOverlayVisible()) {
         ResetSpeed();
@@ -246,6 +327,7 @@ void UpdateButtonsOverlayTarget(int tick) {
     UpdateTarget();
     UpdateSpeed(tick);
     UpdateOverlayTelemetry(tick);
+    UpdateLiveTimelineFallback(tick);
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {
