@@ -11,6 +11,7 @@
 #include "playback_widgets.h"
 
 static bool isSeeking = false;
+static bool clickedKillThisPress = false;
 static float seekFraction = 0.f;
 
 void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& timeline, PlaybackPanelActions& actions,
@@ -27,10 +28,13 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
     bool isActive = ImGui::IsItemActive();
     bool isHovered = ImGui::IsItemHovered();
     float mouseFraction = ClampToRange((ImGui::GetIO().MousePos.x - stripPosition.x) / width, 0.f, 1.f);
-    if (isActive) {
+    if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        clickedKillThisPress = false;
+    }
+    if (isActive && !clickedKillThisPress) {
         isSeeking = true;
         seekFraction = mouseFraction;
-    } else if (isSeeking && ImGui::IsItemDeactivated()) {
+    } else if (isSeeking && ImGui::IsItemDeactivated() && !clickedKillThisPress) {
         isSeeking = false;
         AddSeekAction(actions, (int)((float)state.totalTicks * seekFraction));
     }
@@ -137,15 +141,23 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
         }
     }
 
-    if (isHovered && hoveredKill != NULL && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        isSeeking = false;
-        AddKillSeekAction(actions, *hoveredKill);
+    if (isHovered && hoveredKill != NULL) {
+        float hx = left + width * ClampToRange((float)hoveredKill->tick / totalTicks, 0.f, 1.f);
+        bool hMine = IsKillOfPlayer(*hoveredKill, state.spectatedSteamId);
+        ImVec2 hPos = hMine ? ImVec2(hx, killIconCenterY) : ImVec2(hx, trackCenterY);
+        drawList->AddCircle(hPos, (hMine ? killIconHalfSize + 3.f * scale : 6.f * scale),
+                            IM_COL32(255, 255, 255, 220), 16, 1.5f * scale);
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            clickedKillThisPress = true;
+            isSeeking = false;
+            AddKillSeekAction(actions, *hoveredKill);
+        }
     }
 
     float fraction = isSeeking ? seekFraction : ClampToRange((float)state.tick / totalTicks, 0.f, 1.f);
     float playedX = left + width * fraction;
     float rounding = trackHeight * 0.5f;
-    drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(right, stripBottom), overlayIdleColor.ToU32(), rounding);
+    drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(right, stripBottom), IM_COL32(255, 255, 255, 38), rounding);
     drawList->AddRectFilled(ImVec2(left, trackTop), ImVec2(playedX, stripBottom), overlayTerroristColor.ToU32(), rounding);
     drawList->AddLine(ImVec2(playedX, killsTop), ImVec2(playedX, stripBottom), overlayTerroristColor.ToU32(), 2.f * scale);
     drawList->AddCircleFilled(ImVec2(playedX, trackTop + trackHeight * 0.5f),

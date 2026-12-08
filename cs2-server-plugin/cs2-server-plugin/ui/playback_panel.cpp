@@ -156,7 +156,7 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
 
     // Only the backgrounds are see-through, the controls on them stay readable.
     float backgroundOpacity = GetShownBackgroundOpacity(state);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ToBackgroundColor(overlayPanelBackgroundColor, backgroundOpacity * 0.35f));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.04f, 0.05f, 0.07f, 0.14f));
     ImGui::PushStyleColor(ImGuiCol_PopupBg, ToBackgroundColor(overlayMenuBackgroundColor, backgroundOpacity));
     ImGui::PushStyleColor(ImGuiCol_Border, overlayBorderColor.ToVec4());
     ImGui::PushStyleColor(ImGuiCol_Button, overlayIdleColor.ToVec4());
