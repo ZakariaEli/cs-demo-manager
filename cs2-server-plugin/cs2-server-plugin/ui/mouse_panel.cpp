@@ -13,27 +13,29 @@
 
 namespace {
 
-constexpr int HISTORY_TICKS = 128;
+constexpr int HISTORY_TICKS = 160;
 constexpr int MAX_GAP_TICKS = 32;
 constexpr uint64_t BUTTON_ATTACK = 0x1;
 
-struct MouseDeltaSample {
+struct MouseSample {
     int tick;
-    float deltaYaw;    // Positive = mouse moved right
-    float deltaPitch;  // Positive = mouse pulled down
+    float pitch;
+    float yaw;
+    float deltaYaw;
+    float deltaPitch;
     bool isFiring;
 };
 
 std::mutex mouseDataMutex;
-std::deque<MouseDeltaSample> rawDeltas;
-std::deque<MouseDeltaSample> deltaSamples;
-bool hasLastAngles = false;
-int lastSampleTick = 0;
+std::deque<MouseSample> samples;
+bool hasLast = false;
+int lastTick = 0;
 float lastPitch = 0.f;
 float lastYaw = 0.f;
 
 std::atomic<bool> isMouseVisible{false};
-std::atomic<float> mouseRangeDegrees{1.5f};
+// Modulo span in degrees for both (-yaw) and (pitch) across the square Cartesian box.
+std::atomic<float> mouseSpanDegrees{24.0f};
 
 float NormalizeAngleDelta(float delta) {
     while (delta > 180.f) {
@@ -45,11 +47,21 @@ float NormalizeAngleDelta(float delta) {
     return delta;
 }
 
-void ClearMouseLocked() {
-    rawDeltas.clear();
-    deltaSamples.clear();
-    hasLastAngles = false;
-    lastSampleTick = 0;
+float WrapModulo(float value, float span) {
+    if (span <= 0.f) {
+        return 0.f;
+    }
+    float m = fmodf(value, span);
+    if (m < 0.f) {
+        m += span;
+    }
+    return m;
+}
+
+void ClearLocked() {
+    samples.clear();
+    hasLast = false;
+    lastTick = 0;
 }
 
 }  // namespace
@@ -62,50 +74,41 @@ void SetMousePanelVisible(bool visible) {
 bool IsMousePanelVisible() { return isMouseVisible; }
 
 void SetMousePanelRange(float maxDegreesPerTick) {
-    mouseRangeDegrees = ClampToRange(maxDegreesPerTick, 1.0f, 15.0f);
+    mouseSpanDegrees = ClampToRange(maxDegreesPerTick * 6.0f, 6.0f, 90.0f);
 }
 
 void MousePanelReset() {
     std::lock_guard<std::mutex> lock(mouseDataMutex);
-    ClearMouseLocked();
+    ClearLocked();
 }
 
 void MousePanelAddSample(int tick, float pitch, float yaw, uint64_t buttons) {
     std::lock_guard<std::mutex> lock(mouseDataMutex);
 
-    if (hasLastAngles && tick == lastSampleTick) {
+    if (hasLast && tick == lastTick) {
         return;
     }
 
-    if (hasLastAngles) {
-        int elapsedTicks = tick - lastSampleTick;
-        if (elapsedTicks < 0 || elapsedTicks > MAX_GAP_TICKS) {
-            ClearMouseLocked();
+    float dYaw = 0.f;
+    float dPitch = 0.f;
+    if (hasLast) {
+        int elapsed = tick - lastTick;
+        if (elapsed < 0 || elapsed > MAX_GAP_TICKS) {
+            ClearLocked();
         } else {
-            float dYaw = -NormalizeAngleDelta(yaw - lastYaw);
-            float dPitch = pitch - lastPitch;
-            bool isFiring = (buttons & BUTTON_ATTACK) != 0;
-
-            rawDeltas.push_back({tick, dYaw, dPitch, isFiring});
-            while (rawDeltas.size() > 3) {
-                rawDeltas.pop_front();
-            }
-            // 3-tick rolling average to remove 64-tick network quantization jitter.
-            float sumYaw = 0.f, sumPitch = 0.f;
-            for (const MouseDeltaSample& r : rawDeltas) {
-                sumYaw += r.deltaYaw;
-                sumPitch += r.deltaPitch;
-            }
-            float n = (float)rawDeltas.size();
-            deltaSamples.push_back({tick, sumYaw / n, sumPitch / n, isFiring});
-            while (!deltaSamples.empty() && tick - deltaSamples.front().tick > HISTORY_TICKS) {
-                deltaSamples.pop_front();
-            }
+            dYaw = -NormalizeAngleDelta(yaw - lastYaw);
+            dPitch = pitch - lastPitch;
         }
     }
 
-    hasLastAngles = true;
-    lastSampleTick = tick;
+    bool isFiring = (buttons & BUTTON_ATTACK) != 0;
+    samples.push_back({tick, pitch, yaw, dYaw, dPitch, isFiring});
+    while (!samples.empty() && tick - samples.front().tick > HISTORY_TICKS) {
+        samples.pop_front();
+    }
+
+    hasLast = true;
+    lastTick = tick;
     lastPitch = pitch;
     lastYaw = yaw;
 }
@@ -205,15 +208,15 @@ bool MousePanelHandleMouseMove(float x, float y, bool isLeftButtonHeld) {
     }
 
     if (isResizingMouse) {
-        float delta = std::max((x - mouseResizeStartX) / s, (y - mouseResizeStartY) / s);
+        float delta = (std::max)((x - mouseResizeStartX) / s, (y - mouseResizeStartY) / s);
         mouseBaseSize = ClampToRange(mouseResizeStartSize + delta, 130.f, 420.f);
         return true;
     }
 
     float w = mousePubWidth;
     float h = mousePubHeight;
-    float nx = ClampToRange(x - mouseDragOffsetX, 0.f, std::max(0.f, dw - w));
-    float ny = ClampToRange(y - mouseDragOffsetY, 0.f, std::max(0.f, dh - h));
+    float nx = ClampToRange(x - mouseDragOffsetX, 0.f, (std::max)(0.f, dw - w));
+    float ny = ClampToRange(y - mouseDragOffsetY, 0.f, (std::max)(0.f, dh - h));
     hasMouseCustomPos = true;
     mouseCustomFracX = (nx + w * 0.5f) / dw;
     mouseCustomFracY = (ny + h * 0.5f) / dh;
@@ -251,10 +254,10 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
         return;
     }
 
-    static thread_local std::vector<MouseDeltaSample> samplesCopy;
+    static thread_local std::vector<MouseSample> samplesCopy;
     {
         std::lock_guard<std::mutex> lock(mouseDataMutex);
-        samplesCopy.assign(deltaSamples.begin(), deltaSamples.end());
+        samplesCopy.assign(samples.begin(), samples.end());
     }
 
     float padding = 10.f * scale;
@@ -300,14 +303,14 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
     ImU32 white = overlayTextColor.ToU32();
     ImU32 muted = overlayMutedTextColor.ToU32();
     ImU32 orange = overlayTerroristColor.ToU32();
-    ImU32 gridColor = WithAlpha(overlayIdleBorderColor.ToU32(), 0.55f);
+    ImU32 gridColor = WithAlpha(overlayIdleBorderColor.ToU32(), 0.40f);
 
-    AddMouseLabel(drawList, ImVec2(left + padding, top + padding * 0.7f), fontSize * 0.95f, white, "MOUSE / RECOIL");
+    AddMouseLabel(drawList, ImVec2(left + padding, top + padding * 0.7f), fontSize * 0.95f, white, "MOUSEPAD (YAW/PITCH)");
 
     float latestYaw = samplesCopy.empty() ? 0.f : samplesCopy.back().deltaYaw;
     float latestPitch = samplesCopy.empty() ? 0.f : samplesCopy.back().deltaPitch;
     char readout[48];
-    snprintf(readout, sizeof(readout), "X:%+.2f  Y:%+.2f", latestYaw, latestPitch);
+    snprintf(readout, sizeof(readout), "dX:%+.2f  dY:%+.2f", latestYaw, latestPitch);
     AddMouseLabel(drawList, ImVec2(left + padding, top + padding * 0.7f + fontSize * 1.15f), fontSize * 0.8f, muted,
                   readout);
 
@@ -315,39 +318,46 @@ void DrawMousePanel(ImVec2 anchorPosition, ImVec2 anchorSize, ImVec2 displaySize
     float plotBottom = panelEnd.y - padding - fontSize * 1.1f;
     float plotLeft = left + padding;
     float plotRight = panelEnd.x - padding;
-    float plotSize = std::min(plotRight - plotLeft, plotBottom - plotTop);
-    if (plotSize <= 10.f) {
+    float plotW = plotRight - plotLeft;
+    float plotH = plotBottom - plotTop;
+    if (plotW <= 10.f || plotH <= 10.f) {
         return;
     }
 
-    ImVec2 center = ImVec2((plotLeft + plotRight) * 0.5f, (plotTop + plotBottom) * 0.5f);
-    float radius = plotSize * 0.5f;
+    // Pure Cartesian 4x4 mousepad grid
+    drawList->AddRect(ImVec2(plotLeft, plotTop), ImVec2(plotRight, plotBottom), gridColor, 4.f * scale, 0, 1.f * scale);
+    for (int gIdx = 1; gIdx <= 3; gIdx++) {
+        float frac = (float)gIdx * 0.25f;
+        drawList->AddLine(ImVec2(plotLeft + plotW * frac, plotTop), ImVec2(plotLeft + plotW * frac, plotBottom),
+                          gridColor, 1.f * scale);
+        drawList->AddLine(ImVec2(plotLeft, plotTop + plotH * frac), ImVec2(plotRight, plotTop + plotH * frac),
+                          gridColor, 1.f * scale);
+    }
 
-    drawList->AddCircle(center, radius, gridColor, 32, 1.f * scale);
-    drawList->AddCircle(center, radius * 0.5f, gridColor, 24, 1.f * scale);
-    drawList->AddLine(ImVec2(center.x - radius, center.y), ImVec2(center.x + radius, center.y), gridColor, 1.f * scale);
-    drawList->AddLine(ImVec2(center.x, center.y - radius), ImVec2(center.x, center.y + radius), gridColor, 1.f * scale);
-
-    float maxDeg = mouseRangeDegrees;
-    auto toPoint = [&](const MouseDeltaSample& s) {
-        float nx = ClampToRange(s.deltaYaw / maxDeg, -1.f, 1.f);
-        float ny = ClampToRange(s.deltaPitch / maxDeg, -1.f, 1.f);
-        return ImVec2(center.x + nx * radius, center.y + ny * radius);
+    float span = mouseSpanDegrees;
+    auto toPoint = [&](const MouseSample& s) {
+        float wx = WrapModulo(-s.yaw, span) / span;
+        float wy = WrapModulo(s.pitch, span) / span;
+        return ImVec2(plotLeft + wx * plotW, plotTop + wy * plotH);
     };
 
     if (samplesCopy.size() >= 2) {
         for (size_t i = 1; i < samplesCopy.size(); i++) {
+            ImVec2 p0 = toPoint(samplesCopy[i - 1]);
+            ImVec2 p1 = toPoint(samplesCopy[i]);
+            if (fabsf(p1.x - p0.x) > plotW * 0.5f || fabsf(p1.y - p0.y) > plotH * 0.5f) {
+                continue;
+            }
             float ageRatio = (float)i / (float)samplesCopy.size();
-            ImU32 segColor = samplesCopy[i].isFiring ? WithAlpha(orange, 0.25f + 0.75f * ageRatio)
-                                                     : WithAlpha(white, 0.15f + 0.75f * ageRatio);
-            drawList->AddLine(toPoint(samplesCopy[i - 1]), toPoint(samplesCopy[i]), segColor,
-                              (samplesCopy[i].isFiring ? 2.4f : 1.6f) * scale);
+            ImU32 segColor = samplesCopy[i].isFiring ? WithAlpha(orange, 0.30f + 0.70f * ageRatio)
+                                                     : WithAlpha(white, 0.18f + 0.72f * ageRatio);
+            drawList->AddLine(p0, p1, segColor, (samplesCopy[i].isFiring ? 2.4f : 1.6f) * scale);
         }
     }
 
     if (!samplesCopy.empty()) {
-        const MouseDeltaSample& latest = samplesCopy.back();
-        drawList->AddCircleFilled(toPoint(latest), 3.5f * scale, latest.isFiring ? orange : white);
+        const MouseSample& latest = samplesCopy.back();
+        drawList->AddCircleFilled(toPoint(latest), 4.0f * scale, latest.isFiring ? orange : white);
     }
 
     AddMouseLabel(drawList, ImVec2(left + padding, plotBottom + 2.f * scale), fontSize * 0.75f, muted,
