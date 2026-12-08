@@ -17,7 +17,7 @@
 #include "plugin.h"
 #include "voice_indicator.h"
 
-std::atomic<bool> isPlaybackPanelVisible{false};
+std::atomic<bool> isPlaybackPanelVisible{true};
 std::atomic<int> playbackTick{0};
 std::atomic<int> playbackTotalTicks{0};
 std::atomic<float> playbackSpeed{1.f};
@@ -360,6 +360,14 @@ void ApplyPlaybackAction(const PlaybackAction& action) {
         case PLAYBACK_ACTION_SET_SKIP_SECONDS:
             snprintf(command, sizeof(command), "csdm_playback_skip_seconds %d", action.skipSeconds);
             QueueEngineCommand(command);
+            break;
+
+        case PLAYBACK_ACTION_TOGGLE_GAME_UI:
+            QueueEngineCommand("toggle cl_draw_only_deathnotices 0 1");
+            break;
+
+        case PLAYBACK_ACTION_TOGGLE_PLAYBACK_UI:
+            SetPlaybackPanelVisible(!isPlaybackPanelVisible);
             break;
     }
 }

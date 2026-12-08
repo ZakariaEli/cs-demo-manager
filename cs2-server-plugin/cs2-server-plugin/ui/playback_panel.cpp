@@ -322,6 +322,22 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
                         AddAction(actions, act);
                     }
                 }
+
+                ImGui::SameLine(0.f, spacing);
+                if (ImGui::Button("UI", ImVec2(0.f, controlHeight))) {
+                    AddAction(actions, MakeAction(PLAYBACK_ACTION_TOGGLE_GAME_UI));
+                }
+                if (ImGui::IsItemHovered()) {
+                    SetPanelTooltip(state, "Toggle game HUD (cl_draw_only_deathnotices)");
+                }
+
+                ImGui::SameLine(0.f, 4.f * scale);
+                if (ImGui::Button("Hide", ImVec2(0.f, controlHeight))) {
+                    AddAction(actions, MakeAction(PLAYBACK_ACTION_TOGGLE_PLAYBACK_UI));
+                }
+                if (ImGui::IsItemHovered()) {
+                    SetPanelTooltip(state, "Hide csdm_ui (type csdm_ui in console to show again)");
+                }
             }
 
             // Without the total ticks a click can't be mapped to a tick.

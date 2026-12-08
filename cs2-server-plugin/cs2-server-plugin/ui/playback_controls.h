@@ -238,6 +238,8 @@ enum PlaybackActionType {
     PLAYBACK_ACTION_SET_AUTO_HIDE_DELAY,
     PLAYBACK_ACTION_SET_SCALE,
     PLAYBACK_ACTION_SET_SKIP_SECONDS,
+    PLAYBACK_ACTION_TOGGLE_GAME_UI,
+    PLAYBACK_ACTION_TOGGLE_PLAYBACK_UI,
 };
 
 // On Linux the action goes from the Vulkan layer to the plugin, two libraries built separately, so it keeps a plain C
