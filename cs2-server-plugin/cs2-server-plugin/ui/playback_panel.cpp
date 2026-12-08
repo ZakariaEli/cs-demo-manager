@@ -125,7 +125,7 @@ PlaybackPanelActions DrawPlaybackPanel(const PlaybackPanelState& state, const Pl
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.f * scale);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(spacing, spacing));
 
-    float backgroundOpacity = GetShownBackgroundOpacity(state);
+    float backgroundOpacity = state.backgroundOpacity;
     ImGui::PushStyleColor(ImGuiCol_WindowBg, ToBackgroundColor(overlayPanelBackgroundColor, backgroundOpacity * 0.35f));
     ImVec4 borderCol = overlayBorderColor.ToVec4();
     borderCol.w *= 0.45f;
