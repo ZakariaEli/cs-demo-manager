@@ -557,6 +557,58 @@ void LogPlayerControllersState() {
     }
 }
 
+
+static float GetWeaponAccuracyLimit(uint16_t defIndex, bool isScoped) {
+    switch (defIndex) {
+        case 2:   // Dual Berettas
+        case 3:   // Five-SeveN
+        case 4:   // Glock-18
+        case 17:  // MAC-10
+        case 23:  // MP5-SD
+        case 24:  // UMP-45
+        case 26:  // PP-Bizon
+        case 30:  // Tec-9
+        case 32:  // P2000
+        case 34:  // MP9
+        case 36:  // P250
+        case 61:  // USP-S
+        case 63:  // CZ75-Auto
+            return 81.6f;
+        case 1:   // Desert Eagle
+        case 19:  // P90
+        case 40:  // SSG 08 (unscoped & scoped)
+            return 78.2f;
+        case 16:  // M4A4
+        case 60:  // M4A1-S
+            return 76.5f;
+        case 8:   // AUG
+        case 10:  // FAMAS
+        case 27:  // MAG-7
+        case 29:  // Sawed-Off
+        case 33:  // MP7
+        case 35:  // Nova
+        case 64:  // R8 Revolver
+            return 74.8f;
+        case 7:   // AK-47
+        case 13:  // Galil AR
+        case 25:  // XM1014
+            return 73.1f;
+        case 39:  // SG 553
+            return 71.4f;
+        case 14:  // M249
+            return 66.3f;
+        case 28:  // Negev
+            return 51.0f;
+        case 11:  // G3SG1
+        case 38:  // SCAR-20
+            return isScoped ? 40.8f : 73.1f;
+        case 9:   // AWP
+            return isScoped ? 34.0f : 68.0f;
+        default:
+            return 0.f;
+    }
+}
+
 bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerTickTelemetry* out) {
     uint8_t* entitySystem = GetEntitySystem();
     if (entitySystem == NULL || !ResolveSchemaFields()) {
@@ -613,6 +665,7 @@ bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerT
     }
 
     out->hasClip = false;
+    out->autoAccuracyLimit = 0.f;
     out->weaponEntityIndex = 0;
     out->clip = 0;
     int servicesOffset = GetSchemaOffset(FIELD_PAWN_WEAPON_SERVICES);
@@ -630,6 +683,25 @@ bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerT
                         out->weaponEntityIndex = weaponHandle->GetEntryIndex();
                         out->clip = *clipValue;
                         out->hasClip = true;
+                    }
+
+                    int attrOffset = GetSchemaOffset(FIELD_ECON_ATTRIBUTE_MANAGER);
+                    int itemOffset = GetSchemaOffset(FIELD_ATTR_ITEM);
+                    int defOffset = GetSchemaOffset(FIELD_ITEM_DEF_INDEX);
+                    if (attrOffset != -1 && itemOffset != -1 && defOffset != -1) {
+                        const uint16_t* defPtr =
+                            (const uint16_t*)((const uint8_t*)weapon->m_pInstance + attrOffset + itemOffset + defOffset);
+                        if (IsReadableMemory(defPtr, sizeof(uint16_t))) {
+                            bool isScoped = false;
+                            int scopedOffset = GetSchemaOffset(FIELD_PAWN_IS_SCOPED);
+                            if (scopedOffset != -1) {
+                                const uint8_t* scopedPtr = (const uint8_t*)pawn->m_pInstance + scopedOffset;
+                                if (IsReadableMemory(scopedPtr, sizeof(uint8_t))) {
+                                    isScoped = (*scopedPtr != 0);
+                                }
+                            }
+                            out->autoAccuracyLimit = GetWeaponAccuracyLimit(*defPtr, isScoped);
+                        }
                     }
                 }
             }

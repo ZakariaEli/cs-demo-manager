@@ -230,6 +230,9 @@ static void UpdateOverlayTelemetry(int tick) {
 
     uint64_t buttons = GetPlayerButtons(overlayPlayerSlot);
     if (needAccuracy) {
+        if (telemetry.autoAccuracyLimit > 0.f) {
+            SetAccuracyLimit(telemetry.autoAccuracyLimit);
+        }
         AccuracyPanelAddPosition(tick, telemetry.x, telemetry.y, buttons);
         if (telemetry.hasClip) {
             AccuracyPanelAddAmmo(tick, telemetry.weaponEntityIndex, telemetry.clip);
@@ -308,6 +311,7 @@ static void UpdateLiveTimelineFallback(int tick) {
     if (!hasAliveBaseline || (newlyAliveCount >= 4 && tick - lastLiveRoundTick > 640)) {
         lastLiveRoundTick = tick;
         TimelineRound r = {};
+        r.number = (int)playbackTimeline.rounds.size() + 1;
         r.startTick = tick;
         r.endTick = tick;
         playbackTimeline.rounds.push_back(r);

@@ -65,6 +65,7 @@ struct PlayerTickTelemetry {
     int health;
     int shotsFired;
     float roundDamageDealt;
+    float autoAccuracyLimit;
 };
 
 // Reads position, view angles, weapon clip, and combat stats in a single entity lookup (call once per demo tick).

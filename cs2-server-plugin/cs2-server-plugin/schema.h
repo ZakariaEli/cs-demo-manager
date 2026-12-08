@@ -27,7 +27,11 @@
     X(PAWN_HEALTH, "CBaseEntity", "m_iHealth", true)                                          \
     X(PAWN_SHOTS_FIRED, "C_CSPlayerPawn", "m_iShotsFired", true)                             \
     X(CONTROLLER_ACTION_TRACKING, "CCSPlayerController", "m_pActionTrackingServices", true)   \
-    X(ACTION_TRACKING_DAMAGE, "CCSPlayerController_ActionTrackingServices", "m_flTotalRoundDamageDealt", true)
+    X(ACTION_TRACKING_DAMAGE, "CCSPlayerController_ActionTrackingServices", "m_flTotalRoundDamageDealt", true) \
+    X(PAWN_IS_SCOPED, "C_CSPlayerPawn", "m_bIsScoped", true)                                               \
+    X(ECON_ATTRIBUTE_MANAGER, "C_EconEntity", "m_AttributeManager", true)                                   \
+    X(ATTR_ITEM, "C_AttributeContainer", "m_Item", true)                                                    \
+    X(ITEM_DEF_INDEX, "C_EconItemView", "m_iItemDefinitionIndex", true)
 
 enum SchemaFieldId {
 #define SCHEMA_FIELD_ID(id, className, fieldName, isOptional) FIELD_##id,
