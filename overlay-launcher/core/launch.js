@@ -96,7 +96,26 @@ function killProcess(imageName) {
 function spawnGame(exePath, args) {
   return new Promise((resolve, reject) => {
     const child = spawn(exePath, args, { detached: true, stdio: 'ignore', cwd: path.dirname(exePath) });
-    child.once('error', (error) => reject(new LauncherError('GAME_START_FAILED', `Could not start CS2: ${error.message}`)));
+    child.once('error', (error) => {
+      if (error.code === 'EPERM' || error.code === 'EACCES') {
+        const quotedArgs = args.map((a) => (a.includes(' ') ? `"${a}"` : a)).join(' ');
+        const cmd = spawn('cmd.exe', ['/c', 'start', '""', `"${exePath}"`, quotedArgs], {
+          detached: true,
+          stdio: 'ignore',
+          shell: true,
+          windowsHide: true,
+        });
+        cmd.once('error', () =>
+          reject(new LauncherError('GAME_START_FAILED', 'Could not start CS2 (EPERM). Try running Overlay Launcher as Administrator.')),
+        );
+        cmd.once('spawn', () => {
+          cmd.unref();
+          resolve(cmd.pid);
+        });
+        return;
+      }
+      reject(new LauncherError('GAME_START_FAILED', `Could not start CS2: ${error.message}`));
+    });
     child.once('spawn', () => {
       child.unref();
       resolve(child.pid);
