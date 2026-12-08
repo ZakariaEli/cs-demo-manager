@@ -8,7 +8,18 @@ function toTeamSide(value) {
 
 function generateTimelineJson(demoPath, outputPath = `${demoPath}.timeline.json`) {
   if (fs.existsSync(outputPath)) return outputPath;
-
+try {
+  const stat = fs.statSync(demoPath);
+  if (stat.size < 16) return null;
+  const header = Buffer.alloc(8);
+  const fd = fs.openSync(demoPath, 'r');
+  fs.readSync(fd, header, 0, 8, 0);
+  fs.closeSync(fd);
+  if (!header.toString('ascii').startsWith('PBDEMS2')) return null;
+} catch {
+  return null;
+}
+  
   let parseEvents;
   try {
     ({ parseEvents } = require('@laihoe/demoparser2'));
