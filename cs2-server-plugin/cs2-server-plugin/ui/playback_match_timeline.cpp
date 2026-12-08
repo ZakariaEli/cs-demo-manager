@@ -121,8 +121,10 @@ void DrawMatchTimeline(const PlaybackPanelState& state, const PlaybackTimeline& 
             } else {
                 DrawKillIcon(drawList, targetPos, killIconHalfSize, killIconThickness, IM_COL32(74, 222, 128, 255));
             }
-        } else {
+        } else if (!state.isRoundTimelineSpectatedOnly) {
             drawList->AddCircleFilled(targetPos, 2.2f * scale, IM_COL32(230, 230, 230, 125));
+        } else {
+            continue;
         }
 
         if (isHovered) {
