@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay Launcher</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="shell">
+  <header>
+    <h1>Overlay Launcher</h1>
+    <span id="version" class="muted"></span>
+  </header>
+  <div id="chips" class="chips" aria-live="polite"></div>
+  <div id="banner" class="banner hidden" role="status"></div>
+
+  <section class="card hero">
+    <h2>Demo</h2>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Choose a demo file">
+      <strong id="demoName">Drop a .dem file here</strong>
+      <span id="demoPath" class="muted">or click to browse</span>
+    </div>
+    <div class="row">
+      <button id="launch" class="primary">Launch with overlay</button>
+      <button id="launchPlain">Launch without overlay</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Accuracy graph</h2>
+      <label class="check"><input type="checkbox" id="graphOn"> Show the graph above the keys</label>
+      <label class="field">Weapon
+        <select id="weapon"></select>
+      </label>
+      <label class="field">Accuracy limit (units/s)
+        <input type="number" id="limit" min="10" max="250">
+      </label>
+      <label class="field">Smoothing <span id="smoothingValue" class="muted"></span>
+        <input type="range" id="smoothing" min="2" max="32">
+      </label>
+      <p class="hint">The limit is 34% of the weapon's top speed. Less smoothing reacts faster but is noisier.</p>
+      <label class="check"><input type="checkbox" id="mouseOn"> Show the mouse movement graph</label>
+      <label class="field">Mouse graph zoom <span id="traceValue" class="muted"></span>
+        <input type="range" id="traceScale" min="4" max="40">
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Game window</h2>
+      <label class="field">Display mode
+        <select id="displayMode">
+          <option value="windowed">Windowed</option>
+          <option value="borderless">Borderless window</option>
+          <option value="fullscreen">Fullscreen</option>
+        </select>
+      </label>
+      <div class="two">
+        <label class="field">Width <input type="number" id="width" min="640"></label>
+        <label class="field">Height <input type="number" id="height" min="480"></label>
+      </div>
+      <button id="matchScreen" class="small">Match my screen</button>
+    </section>
+
+    <section class="card">
+      <h2>Timeline</h2>
+      <label class="check"><input type="checkbox" id="timelineOn"> Build the match timeline (kills, deaths, rounds)</label>
+      <label class="check"><input type="checkbox" id="followKiller"> Spectate the killer when I click a kill</label>
+      <p class="hint">The demo is analysed once before it starts, which takes up to a minute. Then open the timeline in the game with <code>csdm_ui</code>: click a skull or a crosshair to jump to that kill, small faint ones are other players' kills.</p>
+    </section>
+
+    <section class="card">
+      <h2>Plugin updates</h2>
+      <label class="check"><input type="checkbox" id="autoUpdate"> Update the plugin automatically</label>
+      <label class="field">GitHub repository (owner/name)
+        <input type="text" id="repo" placeholder="your-name/your-repo" spellcheck="false">
+      </label>
+      <label class="field">Version to use
+        <select id="pinned"></select>
+      </label>
+      <div class="row"><button id="checkUpdate" class="small">Check for updates</button></div>
+      <p id="updateText" class="hint"></p>
+    </section>
+
+    <section class="card">
+      <h2>Status</h2>
+      <div id="health" class="health wait"><strong id="healthTitle">Nothing started yet.</strong><ul id="healthLines"></ul></div>
+      <div class="row"><button id="openLog" class="small">Open the log folder</button><button id="copyDiag" class="small">Copy diagnostics</button></div>
+      <p class="hint">If the overlay does not show, open the console (key ~) and type <code>exec overlaylauncher</code></p>
+    </section>
+  </div>
+
+  <details class="card">
+    <summary>Advanced</summary>
+    <label class="field">CS2 folder
+      <div class="row"><input type="text" id="cs2Dir" placeholder="Detected automatically" spellcheck="false"><button id="pickCs2" class="small">Browse</button></div>
+    </label>
+    <label class="field">Demo source (valve, faceit, esea...)
+      <input type="text" id="demoSource" spellcheck="false">
+    </label>
+    <label class="field">Extra console commands (one per line, run at startup)
+      <textarea id="extra" rows="3" spellcheck="false"></textarea>
+    </label>
+    <div class="row"><button id="resetLayout" class="small">Reset the places of the overlay panels</button><button id="restore" class="small danger">Remove the plugin from the game</button></div>
+    <p class="hint">In the game, drag a panel to move it and drag its bottom right corner to resize it. Your places are remembered.</p>
+    <p class="hint">Puts the CS2 files back exactly as they were before the first launch.</p>
+  </details>
+</div>
+<script src="view-model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

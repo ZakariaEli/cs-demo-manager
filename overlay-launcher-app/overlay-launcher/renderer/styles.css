@@ -1,0 +1,60 @@
+:root {
+  --bg: #0c0e12; --panel: #161a21; --panel2: #1d222b; --line: #2a303a;
+  --text: #f3f5f8; --muted: #8a93a1;
+  --orange: #f5a524; --green: #7bd13a; --red: #ff4d5e; --blue: #5aa9ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+.shell { max-width: 940px; margin: 0 auto; padding: 18px 20px 28px; }
+header { display: flex; align-items: baseline; gap: 12px; }
+h1 { font-size: 24px; margin: 0 0 10px; letter-spacing: .01em; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 12px; }
+.muted, .hint { color: var(--muted); }
+.hint { font-size: 12.5px; margin: 8px 0 0; }
+code { background: var(--panel2); padding: 1px 6px; border-radius: 4px; color: var(--orange); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.chip { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; }
+.chip::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--muted); }
+.chip.ok::before { background: var(--green); } .chip.warn::before { background: var(--orange); }
+.chip.bad::before { background: var(--red); } .chip.info::before { background: var(--blue); }
+
+.banner { border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; padding: 10px 14px; margin-bottom: 14px; background: var(--panel); }
+.banner.warn { border-left-color: var(--orange); } .banner.bad { border-left-color: var(--red); } .banner.ok { border-left-color: var(--green); }
+.banner .actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.hidden { display: none; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 14px; }
+.hero { border-top: 3px solid var(--orange); }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.grid .card { margin: 0; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+.drop { border: 2px dashed var(--line); border-radius: 8px; padding: 22px; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 4px; background: var(--panel2); }
+.drop:hover, .drop:focus-visible, .drop.over { border-color: var(--orange); outline: none; }
+.drop strong { font-size: 16px; word-break: break-all; }
+.drop .muted { word-break: break-all; font-size: 12px; }
+
+.row { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+.row input[type=text] { flex: 1; min-width: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; color: var(--muted); font-size: 12.5px; }
+.check { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+input[type=text], input[type=number], select, textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 7px 9px; font: inherit; width: 100%; }
+textarea { resize: vertical; font-family: Consolas, monospace; }
+input[type=range] { width: 100%; accent-color: var(--orange); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--orange); }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { background: var(--orange); color: #14100a; border-color: var(--orange); }
+button.small { padding: 6px 12px; font-size: 13px; }
+button.danger:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+
+.health { border-left: 4px solid var(--line); padding: 4px 0 4px 12px; }
+.health.ok { border-color: var(--green); } .health.warn { border-color: var(--orange); }
+.health.bad { border-color: var(--red); } .health.wait { border-color: var(--blue); }
+.health ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; word-break: break-word; }
+details summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }

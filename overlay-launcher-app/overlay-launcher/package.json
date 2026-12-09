@@ -1,0 +1,34 @@
+{
+  "name": "overlay-launcher",
+  "productName": "Overlay Launcher",
+  "version": "1.2.0",
+  "description": "Opens a CS2 demo with your own in-game overlay and keeps the overlay plugin up to date.",
+  "main": "main.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "@akiver/cs-demo-analyzer": "1.14.3"
+  },
+  "devDependencies": {
+    "electron": "45.3.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "local.overlay.launcher",
+    "productName": "Overlay Launcher",
+    "directories": { "output": "dist" },
+    "files": [
+      "main.js", "preload.js", "core/**", "renderer/**", "default-repo.json", "package.json",
+      "!node_modules/@akiver/cs-demo-analyzer/dist/bin/{darwin-x64,darwin-arm64,linux-x64,linux-arm64}/**"
+    ],
+    "asarUnpack": ["node_modules/@akiver/cs-demo-analyzer/dist/bin/**"],
+    "extraResources": [{ "from": "bundled", "to": "bundled" }],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "OverlayLauncher-Setup-${version}.${ext}" }
+  }
+}

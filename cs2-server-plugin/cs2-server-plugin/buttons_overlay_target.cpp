@@ -1,7 +1,6 @@
 #include "buttons_overlay_target.h"
 
 #include <cmath>
-#include <cstdio>
 #include <map>
 #include <string>
 
@@ -9,12 +8,10 @@
 #include "log.h"
 #include "networkbasetypes.pb.h"
 #include "networkstringtabledefs.h"
-#include "playback_overlay_state.h"
 #include "player_controllers.h"
 #include "player_slots.h"
 #include "plugin.h"
 #include "ui/accuracy_panel.h"
-#include "ui/mouse_panel.h"
 #include "user_commands.h"
 
 static INetworkStringTableContainer* stringTables = NULL;
@@ -115,14 +112,10 @@ static void SetOverlaySpeed(float speed) {
     SetButtonsOverlaySpeed(speed);
 }
 
-static int lastOverlayTelemetryTick = -1;
-
 static void ResetSpeed() {
     speedSampleCount = 0;
     SetOverlaySpeed(0.f);
-    lastOverlayTelemetryTick = -1;
     AccuracyPanelReset();
-    MousePanelReset();
 }
 
 static float GetHorizontalDistance(const PositionSample& sample, const PositionSample& otherSample) {
@@ -208,116 +201,32 @@ static void UpdateTarget() {
 }
 
 // Feeds the accuracy graph with the spectated player's position and buttons.
-
-static void UpdateOverlayTelemetry(int tick) {
-    if (tick == lastOverlayTelemetryTick) {
-        return;
-    }
-    lastOverlayTelemetryTick = tick;
-
-    bool needAccuracy = IsAccuracyPanelVisible();
-    bool needMouse = IsMousePanelVisible();
-    if ((!needAccuracy && !needMouse) || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
+static void UpdateAccuracyPanel(int tick) {
+    if ((!IsAccuracyPanelVisible() && !IsMouseTraceVisible()) || overlayControllerEntityIndex == 0 || overlayPlayerSlot < 0) {
         return;
     }
 
-    PlayerTickTelemetry telemetry = {};
-    if (!GetPlayerTickTelemetry(overlayControllerEntityIndex, overlaySteamId, &telemetry)) {
-        if (needAccuracy) AccuracyPanelReset();
-        if (needMouse) MousePanelReset();
+    PawnPosition position;
+    if (!GetPlayerPawnPosition(overlayControllerEntityIndex, overlaySteamId, &position)) {
+        AccuracyPanelReset();
         return;
     }
 
-    uint64_t buttons = GetPlayerButtons(overlayPlayerSlot);
-    if (needAccuracy) {
-        if (telemetry.autoAccuracyLimit > 0.f) {
-            SetAccuracyLimit(telemetry.autoAccuracyLimit);
-        }
-        AccuracyPanelAddPosition(tick, telemetry.x, telemetry.y, buttons);
-        if (telemetry.hasClip) {
-            AccuracyPanelAddAmmo(tick, telemetry.weaponEntityIndex, telemetry.clip);
-        }
-        AccuracyPanelAddCombat(tick, telemetry.health, telemetry.shotsFired, telemetry.roundDamageDealt);
-    }
-    if (needMouse && telemetry.hasAngles) {
-        MousePanelAddSample(tick, telemetry.pitch, telemetry.yaw, buttons);
-    }
-}
+    AccuracyPanelAddPosition(tick, position.x, position.y, GetPlayerButtons(overlayPlayerSlot));
 
-
-static bool wasAliveBySlot[maxPlayerSlots + 1] = {};
-static bool hasAliveBaseline = false;
-static int lastLiveTimelineTick = -1;
-static int lastLiveRoundTick = -1000;
-
-static void UpdateLiveTimelineFallback(int tick) {
-    if (tick - lastLiveTimelineTick < 8 && tick >= lastLiveTimelineTick) {
-        return;
-    }
-    if (tick < lastLiveTimelineTick) {
-        hasAliveBaseline = false;
-    }
-    lastLiveTimelineTick = tick;
-
-    PlayerController controllers[maxPlayerSlots];
-    int count = ListPlayerControllers(controllers, maxPlayerSlots);
-    if (count <= 0) {
-        return;
+    // The bullets fired come from the weapon's ammo. When it can't be read the clicks are used instead.
+    int weaponEntityIndex = 0;
+    int clip = 0;
+    if (GetPlayerActiveWeaponClip(overlayControllerEntityIndex, overlaySteamId, &weaponEntityIndex, &clip)) {
+        AccuracyPanelAddAmmo(tick, weaponEntityIndex, clip);
     }
 
-    std::lock_guard<std::mutex> lock(timelineMutex);
-    // Only auto-populate if no pre-analyzed timeline file was loaded.
-    static bool isUsingLiveTimeline = false;
-    if (!isUsingLiveTimeline && (!playbackTimeline.rounds.empty() || !playbackTimeline.kills.empty())) {
-        return;
+    // Where the player aims, for the mouse graph.
+    float pitch = 0.f;
+    float yaw = 0.f;
+    if (GetPlayerEyeAngles(overlayControllerEntityIndex, overlaySteamId, &pitch, &yaw)) {
+        AccuracyPanelAddAngles(tick, pitch, yaw);
     }
-    isUsingLiveTimeline = true;
-
-    int aliveCount = 0;
-    int newlyAliveCount = 0;
-    for (int i = 0; i < count; i++) {
-        const PlayerController& c = controllers[i];
-        if (c.isHltv || c.team < 2 || c.entityIndex < 1 || c.entityIndex > maxPlayerSlots) {
-            continue;
-        }
-        if (c.isAlive) {
-            aliveCount++;
-        }
-        if (hasAliveBaseline) {
-            bool wasAlive = wasAliveBySlot[c.entityIndex];
-            if (wasAlive && !c.isAlive) {
-                bool dup = false;
-                for (auto it = playbackTimeline.kills.rbegin(); it != playbackTimeline.kills.rend(); ++it) {
-                    if (it->victimSteamId == c.steamId && (tick - it->tick) < 64) {
-                        dup = true;
-                        break;
-                    }
-                }
-                if (!dup) {
-                    TimelineKill k = {};
-                    k.tick = tick;
-                    k.victimSteamId = c.steamId;
-                    k.victimTeam = c.team;
-                    snprintf(k.victimName, sizeof(k.victimName), "%s", c.name);
-                    playbackTimeline.kills.push_back(k);
-                }
-            } else if (!wasAlive && c.isAlive) {
-                newlyAliveCount++;
-            }
-        }
-        wasAliveBySlot[c.entityIndex] = c.isAlive;
-    }
-
-    if (!hasAliveBaseline || (newlyAliveCount >= 4 && tick - lastLiveRoundTick > 640)) {
-        lastLiveRoundTick = tick;
-        TimelineRound r = {};
-        r.startTick = tick;
-        r.endTick = tick;
-        playbackTimeline.rounds.push_back(r);
-    } else if (!playbackTimeline.rounds.empty()) {
-        playbackTimeline.rounds.back().endTick = tick;
-    }
-    hasAliveBaseline = true;
 }
 
 void UpdateButtonsOverlayTarget(int tick) {
@@ -328,8 +237,7 @@ void UpdateButtonsOverlayTarget(int tick) {
 
     UpdateTarget();
     UpdateSpeed(tick);
-    UpdateOverlayTelemetry(tick);
-    UpdateLiveTimelineFallback(tick);
+    UpdateAccuracyPanel(tick);
 }
 
 void OnPlayerButtonsChanged(int playerSlot, uint64_t buttons) {

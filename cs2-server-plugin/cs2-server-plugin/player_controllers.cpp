@@ -1,3 +1,4 @@
+#include <cmath>
 #include "player_controllers.h"
 
 #include <cstring>
@@ -312,92 +313,6 @@ bool GetPlayerPawnPosition(int controllerEntityIndex, uint64_t steamId, PawnPosi
     return true;
 }
 
-bool GetPlayerPawnEyeAngles(int controllerEntityIndex, uint64_t steamId, PawnEyeAngles* angles) {
-    uint8_t* entitySystem = GetEntitySystem();
-    if (entitySystem == NULL || !ResolveSchemaFields()) {
-        return false;
-    }
-
-    int eyeAnglesOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
-    if (eyeAnglesOffset == -1) {
-        return false;
-    }
-
-    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
-    if (controller == NULL) {
-        return false;
-    }
-
-    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
-    if (pawn == NULL || pawn->m_pInstance == NULL) {
-        return false;
-    }
-
-    const float* eyeAngles = (const float*)((const uint8_t*)pawn->m_pInstance + eyeAnglesOffset);
-    if (!IsReadableMemory(eyeAngles, sizeof(float) * 3)) {
-        return false;
-    }
-
-    angles->pitch = eyeAngles[0];
-    angles->yaw = eyeAngles[1];
-
-    return true;
-}
-
-bool GetPlayerCombatStats(int controllerEntityIndex, uint64_t steamId, int* health, int* shotsFired,
-                          float* roundDamageDealt) {
-    uint8_t* entitySystem = GetEntitySystem();
-    if (entitySystem == NULL || !ResolveSchemaFields()) {
-        return false;
-    }
-
-    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
-    if (controller == NULL || controller->m_pInstance == NULL) {
-        return false;
-    }
-
-    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
-    if (pawn == NULL || pawn->m_pInstance == NULL) {
-        return false;
-    }
-
-    int hp = -1;
-    int healthOffset = GetSchemaOffset(FIELD_PAWN_HEALTH);
-    if (healthOffset != -1) {
-        const int32_t* hpPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + healthOffset);
-        if (IsReadableMemory(hpPtr, sizeof(int32_t))) {
-            hp = *hpPtr;
-        }
-    }
-
-    int shots = -1;
-    int shotsOffset = GetSchemaOffset(FIELD_PAWN_SHOTS_FIRED);
-    if (shotsOffset != -1) {
-        const int32_t* shotsPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + shotsOffset);
-        if (IsReadableMemory(shotsPtr, sizeof(int32_t))) {
-            shots = *shotsPtr;
-        }
-    }
-
-    float dmg = -1.f;
-    int trackingOffset = GetSchemaOffset(FIELD_CONTROLLER_ACTION_TRACKING);
-    int dmgOffset = GetSchemaOffset(FIELD_ACTION_TRACKING_DAMAGE);
-    if (trackingOffset != -1 && dmgOffset != -1) {
-        uint8_t* const* trackingPtr = (uint8_t* const*)((const uint8_t*)controller->m_pInstance + trackingOffset);
-        if (IsReadableMemory(trackingPtr, sizeof(void*)) && IsPlausiblePointer(*trackingPtr)) {
-            const float* dmgPtr = (const float*)(*trackingPtr + dmgOffset);
-            if (IsReadableMemory(dmgPtr, sizeof(float))) {
-                dmg = *dmgPtr;
-            }
-        }
-    }
-
-    *health = hp;
-    *shotsFired = shots;
-    *roundDamageDealt = dmg;
-    return true;
-}
-
 bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int* weaponEntityIndex, int* clip) {
     uint8_t* entitySystem = GetEntitySystem();
     if (entitySystem == NULL || !ResolveSchemaFields()) {
@@ -448,6 +363,42 @@ bool GetPlayerActiveWeaponClip(int controllerEntityIndex, uint64_t steamId, int*
 
     *weaponEntityIndex = weaponHandle->GetEntryIndex();
     *clip = *clipValue;
+
+    return true;
+}
+
+bool GetPlayerEyeAngles(int controllerEntityIndex, uint64_t steamId, float* pitch, float* yaw) {
+    uint8_t* entitySystem = GetEntitySystem();
+    if (entitySystem == NULL || !ResolveSchemaFields()) {
+        return false;
+    }
+
+    int anglesOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
+    if (anglesOffset == -1) {
+        return false;
+    }
+
+    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
+    if (controller == NULL) {
+        return false;
+    }
+
+    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
+    if (pawn == NULL) {
+        return false;
+    }
+
+    // A QAngle: pitch, yaw, roll.
+    const float* eyeAngles = (const float*)((const uint8_t*)pawn->m_pInstance + anglesOffset);
+    if (!IsReadableMemory(eyeAngles, 3 * sizeof(float))) {
+        return false;
+    }
+    if (!std::isfinite(eyeAngles[0]) || !std::isfinite(eyeAngles[1])) {
+        return false;
+    }
+
+    *pitch = eyeAngles[0];
+    *yaw = eyeAngles[1];
 
     return true;
 }
@@ -555,196 +506,4 @@ void LogPlayerControllersState() {
     } else {
         Log("Spectated player: none");
     }
-}
-
-
-static float GetWeaponAccuracyLimit(uint16_t defIndex, bool isScoped) {
-    switch (defIndex) {
-        case 2:   // Dual Berettas
-        case 3:   // Five-SeveN
-        case 4:   // Glock-18
-        case 17:  // MAC-10
-        case 23:  // MP5-SD
-        case 24:  // UMP-45
-        case 26:  // PP-Bizon
-        case 30:  // Tec-9
-        case 32:  // P2000
-        case 34:  // MP9
-        case 36:  // P250
-        case 61:  // USP-S
-        case 63:  // CZ75-Auto
-            return 81.6f;
-        case 1:   // Desert Eagle
-        case 19:  // P90
-        case 40:  // SSG 08 (unscoped & scoped)
-            return 78.2f;
-        case 16:  // M4A4
-        case 60:  // M4A1-S
-            return 76.5f;
-        case 8:   // AUG
-        case 10:  // FAMAS
-        case 27:  // MAG-7
-        case 29:  // Sawed-Off
-        case 33:  // MP7
-        case 35:  // Nova
-        case 64:  // R8 Revolver
-            return 74.8f;
-        case 7:   // AK-47
-        case 13:  // Galil AR
-        case 25:  // XM1014
-            return 73.1f;
-        case 39:  // SG 553
-            return 71.4f;
-        case 14:  // M249
-            return 66.3f;
-        case 28:  // Negev
-            return 51.0f;
-        case 11:  // G3SG1
-        case 38:  // SCAR-20
-            return isScoped ? 40.8f : 73.1f;
-        case 9:   // AWP
-            return isScoped ? 34.0f : 68.0f;
-        default:
-            return 0.f;
-    }
-}
-
-bool GetPlayerTickTelemetry(int controllerEntityIndex, uint64_t steamId, PlayerTickTelemetry* out) {
-    uint8_t* entitySystem = GetEntitySystem();
-    if (entitySystem == NULL || !ResolveSchemaFields()) {
-        return false;
-    }
-
-    int sceneNodeOffset = GetSchemaOffset(FIELD_GAME_SCENE_NODE);
-    int originOffset = GetSchemaOffset(FIELD_SCENE_NODE_ABS_ORIGIN);
-    if (sceneNodeOffset == -1 || originOffset == -1) {
-        return false;
-    }
-
-    CEntityIdentity* controller = FindPlayerControllerInEntitySystem(entitySystem, controllerEntityIndex, steamId);
-    if (controller == NULL || controller->m_pInstance == NULL) {
-        return false;
-    }
-
-    CEntityIdentity* pawn = FindPawnOfController(entitySystem, controller);
-    if (pawn == NULL || pawn->m_pInstance == NULL) {
-        return false;
-    }
-
-    uint8_t** member = (uint8_t**)((uint8_t*)pawn->m_pInstance + sceneNodeOffset);
-    if (!IsReadableMemory(member, sizeof(void*))) {
-        return false;
-    }
-    const uint8_t* sceneNode = *member;
-    if (!IsPlausiblePointer(sceneNode)) {
-        return false;
-    }
-    const float* origin = (const float*)(sceneNode + originOffset);
-    if (!IsReadableMemory(origin, sizeof(float) * 3)) {
-        return false;
-    }
-
-    out->x = origin[0];
-    out->y = origin[1];
-    out->z = origin[2];
-
-    out->hasAngles = false;
-    out->pitch = 0.f;
-    out->yaw = 0.f;
-    int angleOffset = GetSchemaOffset(FIELD_PAWN_EYE_ANGLES);
-    if (angleOffset != -1) {
-        const float* ang = (const float*)((const uint8_t*)pawn->m_pInstance + angleOffset);
-        if (IsReadableMemory(ang, sizeof(float) * 3)) {
-            out->pitch = ang[0];
-            out->yaw = ang[1];
-            out->hasAngles = true;
-        }
-    }
-	if (!out->hasAngles || (out->pitch == 0.f && out->yaw == 0.f)) {
-        int rotOffset = GetSchemaOffset(FIELD_PAWN_V_ANGLE);
-        if (rotOffset != -1) {
-            const float* ang = (const float*)(sceneNode + rotOffset);
-            if (IsReadableMemory(ang, sizeof(float) * 3)) {
-                out->pitch = ang[0];
-                out->yaw = ang[1];
-                out->hasAngles = true;
-            }
-        }
-    }
-    out->hasClip = false;
-    out->autoAccuracyLimit = 0.f;
-    out->weaponEntityIndex = 0;
-    out->clip = 0;
-    int servicesOffset = GetSchemaOffset(FIELD_PAWN_WEAPON_SERVICES);
-    int activeWeaponOffset = GetSchemaOffset(FIELD_WEAPON_SERVICES_ACTIVE_WEAPON);
-    int clipOffset = GetSchemaOffset(FIELD_WEAPON_CLIP1);
-    if (servicesOffset != -1 && activeWeaponOffset != -1 && clipOffset != -1) {
-        uint8_t** servicesMember = (uint8_t**)((uint8_t*)pawn->m_pInstance + servicesOffset);
-        if (IsReadableMemory(servicesMember, sizeof(void*)) && IsPlausiblePointer(*servicesMember)) {
-            const CEntityHandle* weaponHandle = (const CEntityHandle*)(*servicesMember + activeWeaponOffset);
-            if (IsReadableMemory(weaponHandle, sizeof(CEntityHandle)) && weaponHandle->IsValid()) {
-                CEntityIdentity* weapon = GetEntityIdentity(entitySystem, weaponHandle->GetEntryIndex());
-                if (weapon != NULL && weapon->m_pInstance != NULL) {
-                    const int32_t* clipValue = (const int32_t*)((const uint8_t*)weapon->m_pInstance + clipOffset);
-                    if (IsReadableMemory(clipValue, sizeof(int32_t))) {
-                        out->weaponEntityIndex = weaponHandle->GetEntryIndex();
-                        out->clip = *clipValue;
-                        out->hasClip = true;
-                    }
-
-                    int attrOffset = GetSchemaOffset(FIELD_ECON_ATTRIBUTE_MANAGER);
-                    int itemOffset = GetSchemaOffset(FIELD_ATTR_ITEM);
-                    int defOffset = GetSchemaOffset(FIELD_ITEM_DEF_INDEX);
-                    if (attrOffset != -1 && itemOffset != -1 && defOffset != -1) {
-                        const uint16_t* defPtr =
-                            (const uint16_t*)((const uint8_t*)weapon->m_pInstance + attrOffset + itemOffset + defOffset);
-                        if (IsReadableMemory(defPtr, sizeof(uint16_t))) {
-                            bool isScoped = false;
-                            int scopedOffset = GetSchemaOffset(FIELD_PAWN_IS_SCOPED);
-                            if (scopedOffset != -1) {
-                                const uint8_t* scopedPtr = (const uint8_t*)pawn->m_pInstance + scopedOffset;
-                                if (IsReadableMemory(scopedPtr, sizeof(uint8_t))) {
-                                    isScoped = (*scopedPtr != 0);
-                                }
-                            }
-                            out->autoAccuracyLimit = GetWeaponAccuracyLimit(*defPtr, isScoped);
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    out->health = -1;
-    int healthOffset = GetSchemaOffset(FIELD_PAWN_HEALTH);
-    if (healthOffset != -1) {
-        const int32_t* hpPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + healthOffset);
-        if (IsReadableMemory(hpPtr, sizeof(int32_t))) {
-            out->health = *hpPtr;
-        }
-    }
-
-    out->shotsFired = -1;
-    int shotsOffset = GetSchemaOffset(FIELD_PAWN_SHOTS_FIRED);
-    if (shotsOffset != -1) {
-        const int32_t* shotsPtr = (const int32_t*)((const uint8_t*)pawn->m_pInstance + shotsOffset);
-        if (IsReadableMemory(shotsPtr, sizeof(int32_t))) {
-            out->shotsFired = *shotsPtr;
-        }
-    }
-
-    out->roundDamageDealt = -1.f;
-    int trackingOffset = GetSchemaOffset(FIELD_CONTROLLER_ACTION_TRACKING);
-    int dmgOffset = GetSchemaOffset(FIELD_ACTION_TRACKING_DAMAGE);
-    if (trackingOffset != -1 && dmgOffset != -1) {
-        uint8_t* const* trackingPtr = (uint8_t* const*)((const uint8_t*)controller->m_pInstance + trackingOffset);
-        if (IsReadableMemory(trackingPtr, sizeof(void*)) && IsPlausiblePointer(*trackingPtr)) {
-            const float* dmgPtr = (const float*)(*trackingPtr + dmgOffset);
-            if (IsReadableMemory(dmgPtr, sizeof(float))) {
-                out->roundDamageDealt = *dmgPtr;
-            }
-        }
-    }
-
-    return true;
 }
